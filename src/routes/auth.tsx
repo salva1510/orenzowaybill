@@ -1,7 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable/index";
 import { Store, Loader2, Mail, Lock, UserRound } from "lucide-react";
 
 export const Route = createFileRoute("/auth")({
@@ -110,11 +109,13 @@ function AuthPage() {
     setError(null);
     setBusy("google");
     try {
-      const result = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: window.location.origin,
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: window.location.origin,
+        },
       });
-      if (result.error) setError(result.error.message);
-      if (!result.redirected) setBusy(null);
+      if (oauthError) throw oauthError;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Google sign-in failed.");
       setBusy(null);
