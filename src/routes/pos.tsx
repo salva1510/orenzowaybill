@@ -20,6 +20,7 @@ import {
   UserRound,
   Package,
   ArrowRight,
+  Upload,
 } from "lucide-react";
 import { Receipt, type ReceiptData } from "@/components/pos/Receipt";
 import { printReceiptViaBluetooth, isBluetoothSupported } from "@/lib/bluetooth-printer";
@@ -39,6 +40,7 @@ import {
   newId,
   pruneHistory,
   HISTORY_RETENTION_DAYS,
+  isUuid,
 } from "@/lib/cloud-sync";
 
 export const Route = createFileRoute("/pos")({
@@ -186,6 +188,13 @@ function Index() {
   const [newName, setNewName] = useState("");
   const [newQuantity, setNewQuantity] = useState("");
   const [newPrice, setNewPrice] = useState("");
+  const [newProductCategory, setNewProductCategory] = useState("Cheese");
+  const [nameBold, setNameBold] = useState(true);
+  const [nameSize, setNameSize] = useState("base");
+  const [nameHighlight, setNameHighlight] = useState("none");
+  const [priceBold, setPriceBold] = useState(true);
+  const [priceSize, setPriceSize] = useState("lg");
+  const [priceHighlight, setPriceHighlight] = useState("none");
   const [newImage, setNewImage] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [historyQuery, setHistoryQuery] = useState("");
@@ -231,7 +240,9 @@ function Index() {
         name: newName.trim(),
         price,
         stock: qty,
-        category: "Others",
+        category: newProductCategory,
+        nameBold, nameSize, nameHighlight,
+        priceBold, priceSize, priceHighlight,
         emoji: "🧀",
         image: newImage ?? undefined,
       },
@@ -239,6 +250,9 @@ function Index() {
     setNewName("");
     setNewQuantity("");
     setNewPrice("");
+    setNewProductCategory("Cheese");
+    setNameBold(true); setNameSize("base"); setNameHighlight("none");
+    setPriceBold(true); setPriceSize("lg"); setPriceHighlight("none");
     setNewImage(null);
     setAddOpen(false);
   };
@@ -315,6 +329,8 @@ function Index() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileSaved, setProfileSaved] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [importingProducts, setImportingProducts] = useState(false);
+  const [importMessage, setImportMessage] = useState<string | null>(null);
 
   // Packers (non-admin accounts) get their own home: the packing orders list.
   useEffect(() => {
@@ -416,6 +432,94 @@ function Index() {
     if (removed.length) void deleteHistoryIds(removed).catch((e) => console.error(e));
     if (fresh.length) void pushHistoryEntries(fresh, user.id).catch((e) => console.error(e));
   }, [user, history]);
+
+  const classifyBackupCategory = (name: string, originalCategory?: string) => {
+    const n = name.toLowerCase();
+    if (/(tape|bubble wrap|fragile|food tray|lunch box|transparent tape)/.test(n)) return "Packaging";
+    if (/(towel|make up cotton|manicure|soap|ph care|enchanteur powder|lavender|charcoal|mug)/.test(n)) return "Store Supplies";
+    if (/(toblerone|kinder|kitkat|snickers|kopiko|motts|biscuit|tiny|truffles|bons|mini treats)/.test(n)) return "Snacks";
+    if (/(cheese|cheddar|mozz|parmesan|quickmelt|quick melt|kes[oó]|pizzamelt|pizza topping|cheesetub|swak|easymelt|premium bar|premium sliced|grated|shredded)/.test(n)) return "Cheese";
+    if (/(milk|cream|whip topping|oatside|banana milk|jersey|creamer)/.test(n)) return "Dairy";
+    if (/(dragee|sprinkle|crumbs|boba)/.test(n)) return "Baking Supplies";
+    if (/(sauce|spread|speculoos|biscoff|skippy|kewpie|catsup|dressing|honey|coffee|ovo)/.test(n)) return "Grocery";
+    return originalCategory && originalCategory !== "Others" ? originalCategory : "Grocery";
+  };
+
+  const importProductBackup = async (file: File) => {
+    if (!user) {
+      setImportMessage("Please sign in with your admin account before importing.");
+      return;
+    }
+    setImportingProducts(true);
+    setImportMessage(null);
+    try {
+      const parsed: unknown = JSON.parse(await file.text());
+      if (!Array.isArray(parsed)) throw new Error("The backup must contain a JSON array.");
+      const valid = parsed.filter((item): item is Product => {
+        if (!item || typeof item !== "object") return false;
+        const p = item as Record<string, unknown>;
+        return isUuid(String(p.id ?? "")) &&
+          typeof p.name === "string" && p.name.trim().length > 0 &&
+          Number.isFinite(Number(p.price)) && Number.isFinite(Number(p.stock));
+      });
+      if (!valid.length) throw new Error("No valid products were found in this backup.");
+      const { data: existingRows, error: readError } = await supabase
+        .from("products").select("id,name").eq("user_id", user.id);
+      if (readError) throw readError;
+      const existingIds = new Set((existingRows ?? []).map((p) => p.id));
+      const existingNames = new Set((existingRows ?? []).map((p) => p.name.trim().toLowerCase()));
+      const seenIds = new Set<string>();
+      const seenNames = new Set<string>();
+      const toInsert = valid.filter((p) => {
+        const id = p.id;
+        const name = p.name.trim().toLowerCase();
+        if (existingIds.has(id) || existingNames.has(name) || seenIds.has(id) || seenNames.has(name)) return false;
+        seenIds.add(id);
+        seenNames.add(name);
+        return true;
+      });
+      const skipped = valid.length - toInsert.length;
+      if (!toInsert.length) {
+        setImportMessage(`No new products to import. ${skipped} existing/duplicate records were safely skipped.`);
+        return;
+      }
+      if (!window.confirm(`Import ${toInsert.length} new products into your signed-in account? Existing products will not be overwritten. ${skipped} duplicates will be skipped.`)) return;
+      const rows = toInsert.map((p) => ({
+        id: p.id,
+        user_id: user.id,
+        name: p.name.trim(),
+        price: Number(p.price) || 0,
+        stock: Math.max(0, Number(p.stock) || 0),
+        category: classifyBackupCategory(p.name, typeof p.category === "string" ? p.category : undefined),
+        emoji: typeof p.emoji === "string" && p.emoji ? p.emoji : "🧀",
+        favorite: Boolean(p.favorite),
+        image: typeof p.image === "string" ? p.image : null,
+      }));
+      let inserted = 0;
+      for (let i = 0; i < rows.length; i += 10) {
+        const { error } = await supabase.from("products").insert(rows.slice(i, i + 10) as never);
+        if (error) throw error;
+        inserted += rows.slice(i, i + 10).length;
+      }
+      const imported = toInsert.map((p) => ({
+        ...p,
+        name: p.name.trim(),
+        price: Number(p.price) || 0,
+        stock: Math.max(0, Number(p.stock) || 0),
+        category: classifyBackupCategory(p.name, p.category),
+        emoji: p.emoji || "🧀",
+      }));
+      const merged = [...productsRef.current, ...imported];
+      prevProductsRef.current = new Map(merged.map((p) => [p.id, JSON.stringify(p)]));
+      setProducts(merged);
+      setImportMessage(`Successfully imported ${inserted} products. ${skipped} existing/duplicate records were skipped. Existing records were not changed.`);
+    } catch (error) {
+      console.error("Product backup import failed", error);
+      setImportMessage(error instanceof Error ? error.message : "Import failed. Please try again.");
+    } finally {
+      setImportingProducts(false);
+    }
+  };
 
   const saveName = async () => {
     if (!user) return;
@@ -727,6 +831,25 @@ function Index() {
           >
             <History className="h-5 w-5" />
           </button>
+          {user && (
+            <label
+              title="Import product backup"
+              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl bg-primary-foreground/20"
+            >
+              <Upload className="h-5 w-5" />
+              <input
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                disabled={importingProducts}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void importProductBackup(file);
+                  e.currentTarget.value = "";
+                }}
+              />
+            </label>
+          )}
           <button
             onClick={() => setAddOpen(true)}
             aria-label="Add product"
@@ -747,6 +870,15 @@ function Index() {
         </div>
       </header>
 
+
+      {importMessage && (
+        <div className="mx-4 mt-3 rounded-xl border border-border bg-card px-3 py-2 text-xs text-foreground">
+          <div className="flex items-start justify-between gap-2">
+            <span>{importingProducts ? "Importing products..." : importMessage}</span>
+            <button onClick={() => setImportMessage(null)} aria-label="Dismiss import message"><X className="h-4 w-4" /></button>
+          </div>
+        </div>
+      )}
 
       <nav className="flex gap-2 overflow-x-auto bg-background px-4 py-3">
         {categories.map((c) => (
@@ -862,10 +994,13 @@ function Index() {
                   <ImagePlus className="h-3.5 w-3.5" />
                 </span>
               </span>
-              <span className="line-clamp-2 text-sm font-semibold text-card-foreground">
+              <span className="mb-1 inline-flex max-w-full self-start rounded-md bg-secondary px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-secondary-foreground">
+                {p.category || "Others"}
+              </span>
+              <span className={`line-clamp-2 min-h-10 leading-snug text-card-foreground ${p.nameBold === false ? "font-medium" : "font-extrabold"} ${p.nameSize === "sm" ? "text-sm" : p.nameSize === "lg" ? "text-lg" : "text-base"} ${p.nameHighlight === "yellow" ? "rounded bg-yellow-200 px-1 text-yellow-950" : p.nameHighlight === "blue" ? "rounded bg-blue-100 px-1 text-blue-950" : p.nameHighlight === "green" ? "rounded bg-green-100 px-1 text-green-950" : ""}`}>
                 {p.name}
               </span>
-              <span className="mt-1 text-sm font-bold text-primary tabular-nums">
+              <span className={`mt-1 tracking-tight tabular-nums ${p.priceBold === false ? "font-medium" : "font-extrabold"} ${p.priceSize === "sm" ? "text-sm" : p.priceSize === "base" ? "text-base" : "text-lg"} ${p.priceHighlight === "yellow" ? "rounded bg-yellow-200 px-1 text-yellow-950" : p.priceHighlight === "blue" ? "rounded bg-blue-100 px-1 text-blue-950" : p.priceHighlight === "green" ? "rounded bg-green-100 px-1 text-green-950" : "text-primary"}`}>
                 {peso(p.price)}
               </span>
               <span
@@ -1448,6 +1583,30 @@ function Index() {
                 placeholder="Quantity"
                 className="w-full rounded-lg border border-border bg-card px-3 py-2.5 outline-none placeholder:text-muted-foreground"
               />
+              <select
+                value={newProductCategory}
+                onChange={(e) => setNewProductCategory(e.target.value)}
+                aria-label="Product category"
+                className="w-full rounded-lg border border-border bg-card px-3 py-2.5 outline-none"
+              >
+                {["Cheese", "Dairy", "Grocery", "Snacks", "Baking Supplies", "Packaging", "Store Supplies", "Frozen", "Others"].map((item) => (
+                  <option key={item} value={item}>{item}</option>
+                ))}
+              </select>
+              <div className="rounded-xl border border-border bg-card p-3">
+                <p className="mb-2 text-xs font-extrabold uppercase tracking-wide text-foreground">Product name style</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => setNameBold(!nameBold)} className={`rounded-lg border px-3 py-2 text-sm ${nameBold ? "border-primary bg-primary/10 font-extrabold" : "border-border"}`}>B · Bold {nameBold ? "On" : "Off"}</button>
+                  <select value={nameSize} onChange={e => setNameSize(e.target.value)} className="rounded-lg border border-border bg-background px-2 py-2 text-sm"><option value="sm">Small</option><option value="base">Medium</option><option value="lg">Large</option></select>
+                  <select value={nameHighlight} onChange={e => setNameHighlight(e.target.value)} className="col-span-2 rounded-lg border border-border bg-background px-2 py-2 text-sm"><option value="none">No highlight</option><option value="yellow">Yellow highlight</option><option value="blue">Blue highlight</option><option value="green">Green highlight</option></select>
+                </div>
+                <p className="mb-2 mt-4 text-xs font-extrabold uppercase tracking-wide text-foreground">Price style</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => setPriceBold(!priceBold)} className={`rounded-lg border px-3 py-2 text-sm ${priceBold ? "border-primary bg-primary/10 font-extrabold" : "border-border"}`}>B · Bold {priceBold ? "On" : "Off"}</button>
+                  <select value={priceSize} onChange={e => setPriceSize(e.target.value)} className="rounded-lg border border-border bg-background px-2 py-2 text-sm"><option value="sm">Small</option><option value="base">Medium</option><option value="lg">Large</option></select>
+                  <select value={priceHighlight} onChange={e => setPriceHighlight(e.target.value)} className="col-span-2 rounded-lg border border-border bg-background px-2 py-2 text-sm"><option value="none">No highlight</option><option value="yellow">Yellow highlight</option><option value="blue">Blue highlight</option><option value="green">Green highlight</option></select>
+                </div>
+              </div>
               <input
                 value={newPrice}
                 onChange={(e) => setNewPrice(e.target.value.replace(/[^0-9.]/g, ""))}
