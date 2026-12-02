@@ -186,6 +186,13 @@ function Index() {
   const [newName, setNewName] = useState("");
   const [newQuantity, setNewQuantity] = useState("");
   const [newPrice, setNewPrice] = useState("");
+  const [newProductCategory, setNewProductCategory] = useState("Cheese");
+  const [nameBold, setNameBold] = useState(true);
+  const [nameSize, setNameSize] = useState("base");
+  const [nameHighlight, setNameHighlight] = useState("none");
+  const [priceBold, setPriceBold] = useState(true);
+  const [priceSize, setPriceSize] = useState("lg");
+  const [priceHighlight, setPriceHighlight] = useState("none");
   const [newImage, setNewImage] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [historyQuery, setHistoryQuery] = useState("");
@@ -231,7 +238,9 @@ function Index() {
         name: newName.trim(),
         price,
         stock: qty,
-        category: "Others",
+        category: newProductCategory,
+        nameBold, nameSize, nameHighlight,
+        priceBold, priceSize, priceHighlight,
         emoji: "🧀",
         image: newImage ?? undefined,
       },
@@ -239,6 +248,9 @@ function Index() {
     setNewName("");
     setNewQuantity("");
     setNewPrice("");
+    setNewProductCategory("Cheese");
+    setNameBold(true); setNameSize("base"); setNameHighlight("none");
+    setPriceBold(true); setPriceSize("lg"); setPriceHighlight("none");
     setNewImage(null);
     setAddOpen(false);
   };
@@ -862,10 +874,10 @@ function Index() {
                   <ImagePlus className="h-3.5 w-3.5" />
                 </span>
               </span>
-              <span className="line-clamp-2 text-sm font-semibold text-card-foreground">
+              <span className={`line-clamp-2 min-h-10 leading-snug text-card-foreground ${p.nameBold === false ? "font-medium" : "font-extrabold"} ${p.nameSize === "sm" ? "text-sm" : p.nameSize === "lg" ? "text-lg" : "text-base"} ${p.nameHighlight === "yellow" ? "rounded bg-yellow-200 px-1 text-yellow-950" : p.nameHighlight === "blue" ? "rounded bg-blue-100 px-1 text-blue-950" : p.nameHighlight === "green" ? "rounded bg-green-100 px-1 text-green-950" : ""}`}>
                 {p.name}
               </span>
-              <span className="mt-1 text-sm font-bold text-primary tabular-nums">
+              <span className={`mt-1 tracking-tight tabular-nums ${p.priceBold === false ? "font-medium" : "font-extrabold"} ${p.priceSize === "sm" ? "text-sm" : p.priceSize === "base" ? "text-base" : "text-lg"} ${p.priceHighlight === "yellow" ? "rounded bg-yellow-200 px-1 text-yellow-950" : p.priceHighlight === "blue" ? "rounded bg-blue-100 px-1 text-blue-950" : p.priceHighlight === "green" ? "rounded bg-green-100 px-1 text-green-950" : "text-primary"}`}>
                 {peso(p.price)}
               </span>
               <span
@@ -1448,6 +1460,30 @@ function Index() {
                 placeholder="Quantity"
                 className="w-full rounded-lg border border-border bg-card px-3 py-2.5 outline-none placeholder:text-muted-foreground"
               />
+              <select
+                value={newProductCategory}
+                onChange={(e) => setNewProductCategory(e.target.value)}
+                aria-label="Product category"
+                className="w-full rounded-lg border border-border bg-card px-3 py-2.5 outline-none"
+              >
+                {["Cheese", "Dairy", "Grocery", "Snacks", "Baking Supplies", "Packaging", "Store Supplies", "Frozen", "Others"].map((item) => (
+                  <option key={item} value={item}>{item}</option>
+                ))}
+              </select>
+              <div className="rounded-xl border border-border bg-card p-3">
+                <p className="mb-2 text-xs font-extrabold uppercase tracking-wide text-foreground">Product name style</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => setNameBold(!nameBold)} className={`rounded-lg border px-3 py-2 text-sm ${nameBold ? "border-primary bg-primary/10 font-extrabold" : "border-border"}`}>B · Bold {nameBold ? "On" : "Off"}</button>
+                  <select aria-label="Product name size" value={nameSize} onChange={e => setNameSize(e.target.value)} className="rounded-lg border border-border bg-background px-2 py-2 text-sm"><option value="sm">Small</option><option value="base">Medium</option><option value="lg">Large</option></select>
+                  <select aria-label="Product name highlight" value={nameHighlight} onChange={e => setNameHighlight(e.target.value)} className="col-span-2 rounded-lg border border-border bg-background px-2 py-2 text-sm"><option value="none">No highlight</option><option value="yellow">Yellow highlight</option><option value="blue">Blue highlight</option><option value="green">Green highlight</option></select>
+                </div>
+                <p className="mb-2 mt-4 text-xs font-extrabold uppercase tracking-wide text-foreground">Price style</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => setPriceBold(!priceBold)} className={`rounded-lg border px-3 py-2 text-sm ${priceBold ? "border-primary bg-primary/10 font-extrabold" : "border-border"}`}>B · Bold {priceBold ? "On" : "Off"}</button>
+                  <select aria-label="Price size" value={priceSize} onChange={e => setPriceSize(e.target.value)} className="rounded-lg border border-border bg-background px-2 py-2 text-sm"><option value="sm">Small</option><option value="base">Medium</option><option value="lg">Large</option></select>
+                  <select aria-label="Price highlight" value={priceHighlight} onChange={e => setPriceHighlight(e.target.value)} className="col-span-2 rounded-lg border border-border bg-background px-2 py-2 text-sm"><option value="none">No highlight</option><option value="yellow">Yellow highlight</option><option value="blue">Blue highlight</option><option value="green">Green highlight</option></select>
+                </div>
+              </div>
               <input
                 value={newPrice}
                 onChange={(e) => setNewPrice(e.target.value.replace(/[^0-9.]/g, ""))}
