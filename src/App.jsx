@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from "react";
-import { Package, Search, Plus, Printer, LogOut, CheckCircle2, Clock3, ClipboardList, UserRound, Upload, Trash2, X, Boxes, Filter } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { Package, Search, Plus, Printer, LogOut, CheckCircle2, Clock3, ClipboardList, UserRound, Upload, X, Boxes, Filter, Download } from "lucide-react";
 
 const seed = [
  {id:"ORD-2026-001",buyer:"Maria Santos",platform:"Shopee",mop:"COD",packer:"Packer 1",status:"Pending",date:"2026-12-02",items:[{name:"Dairy Essence Quickmelt 2kg",qty:2,image:""},{name:"Parmesan Cheese 1kg",qty:1,image:""}]},
@@ -20,6 +20,10 @@ export default function App(){
  const [selected,setSelected] = useState(null);
  const [form,setForm] = useState({id:"",buyer:"",platform:"Shopee",mop:"COD",packer:"Unassigned",items:""});
  const [notice,setNotice] = useState("");
+ const [installPrompt,setInstallPrompt] = useState(null);
+ const [isInstalled,setIsInstalled] = useState(window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true);
+ useEffect(()=>{ const handler=e=>{e.preventDefault();setInstallPrompt(e);}; const installed=()=>{setIsInstalled(true);setInstallPrompt(null);}; window.addEventListener("beforeinstallprompt",handler); window.addEventListener("appinstalled",installed); return ()=>{window.removeEventListener("beforeinstallprompt",handler);window.removeEventListener("appinstalled",installed);}; },[]);
+ const installApp=async()=>{if(!installPrompt)return;installPrompt.prompt();await installPrompt.userChoice;setInstallPrompt(null);};
  const save = next => { setOrders(next); localStorage.setItem("orenzo-waybills",JSON.stringify(next)); };
  const filtered = useMemo(()=>orders.filter(o=>{
    const text=[o.id,o.buyer,o.mop,...o.items.map(i=>i.name)].join(" ").toLowerCase();
@@ -44,7 +48,7 @@ export default function App(){
    {role==="Admin"&&<><div className="side-label">MANAGEMENT</div><button className={`nav ${tab==="Team"?"active":""}`} onClick={()=>setTab("Team")}><UserRound size={18}/> Packers & Team</button></>}
    <div className="side-bottom"><div className="profile"><div className="avatar">{role==="Admin"?"A":packer.slice(-1)}</div><div><b>{role==="Admin"?"Administrator":packer}</b><small>{role} access</small></div></div><button className="nav logout" onClick={logout}><LogOut size={18}/> Sign out</button></div>
   </aside>
-  <main className="main"><header><div><div className="eyebrow">ORENZO CHEESE / OPERATIONS</div><h1>{tab==="Orders"?"Waybill Orders":tab==="Packing Queue"?"Packing Queue":"Packers & Team"}</h1><p>Manage, assign, and prepare customer orders for dispatch.</p></div><div className="header-actions"><select value={role} onChange={e=>{setRole(e.target.value);localStorage.setItem("ow-role",e.target.value);setTab(e.target.value==="Packer"?"Packing Queue":"Orders");}}><option>Admin</option><option>Packer</option></select>{role==="Packer"&&<select value={packer} onChange={e=>{setPacker(e.target.value);localStorage.setItem("ow-packer",e.target.value);}}><option>Packer 1</option><option>Packer 2</option><option>Packer 3</option></select>}</div></header>
+  <main className="main"><header><div><div className="eyebrow">ORENZO CHEESE / OPERATIONS</div><h1>{tab==="Orders"?"Waybill Orders":tab==="Packing Queue"?"Packing Queue":"Packers & Team"}</h1><p>Manage, assign, and prepare customer orders for dispatch.</p></div><div className="header-actions">{installPrompt&&!isInstalled&&<button className="primary install-button" onClick={installApp}><Download size={16}/> Install App</button>}{isInstalled&&<span className="installed-label"><CheckCircle2 size={14}/> App installed</span>}<select value={role} onChange={e=>{setRole(e.target.value);localStorage.setItem("ow-role",e.target.value);setTab(e.target.value==="Packer"?"Packing Queue":"Orders");}}><option>Admin</option><option>Packer</option></select>{role==="Packer"&&<select value={packer} onChange={e=>{setPacker(e.target.value);localStorage.setItem("ow-packer",e.target.value);}}><option>Packer 1</option><option>Packer 2</option><option>Packer 3</option></select>}</div></header>
    <section className="stats"><div className="stat"><div className="stat-icon orange"><ClipboardList/></div><div><small>TOTAL ORDERS</small><strong>{orders.length}</strong></div></div><div className="stat"><div className="stat-icon amber"><Clock3/></div><div><small>TO PACK</small><strong>{pending}</strong></div></div><div className="stat"><div className="stat-icon green"><CheckCircle2/></div><div><small>PACKED</small><strong>{packed}</strong></div></div></section>
    {notice&&<div className="notice">{notice}<button onClick={()=>setNotice("")}><X size={15}/></button></div>}
    {tab==="Team"?<section className="panel"><div className="panel-head"><div><h2>Packing team</h2><p>Orders can be assigned to a packer from the order details.</p></div></div><div className="team-grid">{["Packer 1","Packer 2","Packer 3"].map(p=><div className="team-card"><div className="avatar">{p.slice(-1)}</div><b>{p}</b><span>{orders.filter(o=>o.packer===p&&o.status!=="Packed").length} orders waiting</span></div>)}</div></section>:<>
