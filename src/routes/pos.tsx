@@ -20,6 +20,7 @@ import {
   UserRound,
   Package,
   ArrowRight,
+  Upload,
 } from "lucide-react";
 import { Receipt, type ReceiptData } from "@/components/pos/Receipt";
 import { printReceiptViaBluetooth, isBluetoothSupported } from "@/lib/bluetooth-printer";
@@ -39,6 +40,7 @@ import {
   newId,
   pruneHistory,
   HISTORY_RETENTION_DAYS,
+  isUuid,
 } from "@/lib/cloud-sync";
 
 export const Route = createFileRoute("/pos")({
@@ -315,6 +317,8 @@ function Index() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileSaved, setProfileSaved] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [importingProducts, setImportingProducts] = useState(false);
+  const [importMessage, setImportMessage] = useState<string | null>(null);
 
   // Packers (non-admin accounts) get their own home: the packing orders list.
   useEffect(() => {
@@ -416,6 +420,82 @@ function Index() {
     if (removed.length) void deleteHistoryIds(removed).catch((e) => console.error(e));
     if (fresh.length) void pushHistoryEntries(fresh, user.id).catch((e) => console.error(e));
   }, [user, history]);
+
+  const importProductBackup = async (file: File) => {
+    if (!user) {
+      setImportMessage("Please sign in with your admin account before importing.");
+      return;
+    }
+    setImportingProducts(true);
+    setImportMessage(null);
+    try {
+      const parsed: unknown = JSON.parse(await file.text());
+      if (!Array.isArray(parsed)) throw new Error("The backup must contain a JSON array.");
+      const valid = parsed.filter((item): item is Product => {
+        if (!item || typeof item !== "object") return false;
+        const p = item as Record<string, unknown>;
+        return isUuid(String(p.id ?? "")) &&
+          typeof p.name === "string" && p.name.trim().length > 0 &&
+          Number.isFinite(Number(p.price)) && Number.isFinite(Number(p.stock));
+      });
+      if (!valid.length) throw new Error("No valid products were found in this backup.");
+      const { data: existingRows, error: readError } = await supabase
+        .from("products").select("id,name").eq("user_id", user.id);
+      if (readError) throw readError;
+      const existingIds = new Set((existingRows ?? []).map((p) => p.id));
+      const existingNames = new Set((existingRows ?? []).map((p) => p.name.trim().toLowerCase()));
+      const seenIds = new Set<string>();
+      const seenNames = new Set<string>();
+      const toInsert = valid.filter((p) => {
+        const id = p.id;
+        const name = p.name.trim().toLowerCase();
+        if (existingIds.has(id) || existingNames.has(name) || seenIds.has(id) || seenNames.has(name)) return false;
+        seenIds.add(id);
+        seenNames.add(name);
+        return true;
+      });
+      const skipped = valid.length - toInsert.length;
+      if (!toInsert.length) {
+        setImportMessage(`No new products to import. ${skipped} existing/duplicate records were safely skipped.`);
+        return;
+      }
+      if (!window.confirm(`Import ${toInsert.length} new products into your signed-in account? Existing products will not be overwritten. ${skipped} duplicates will be skipped.`)) return;
+      const rows = toInsert.map((p) => ({
+        id: p.id,
+        user_id: user.id,
+        name: p.name.trim(),
+        price: Number(p.price) || 0,
+        stock: Math.max(0, Number(p.stock) || 0),
+        category: typeof p.category === "string" && p.category.trim() ? p.category : "Others",
+        emoji: typeof p.emoji === "string" && p.emoji ? p.emoji : "🧀",
+        favorite: Boolean(p.favorite),
+        image: typeof p.image === "string" ? p.image : null,
+      }));
+      let inserted = 0;
+      for (let i = 0; i < rows.length; i += 10) {
+        const { error } = await supabase.from("products").insert(rows.slice(i, i + 10) as never);
+        if (error) throw error;
+        inserted += rows.slice(i, i + 10).length;
+      }
+      const imported = toInsert.map((p) => ({
+        ...p,
+        name: p.name.trim(),
+        price: Number(p.price) || 0,
+        stock: Math.max(0, Number(p.stock) || 0),
+        category: p.category || "Others",
+        emoji: p.emoji || "🧀",
+      }));
+      const merged = [...productsRef.current, ...imported];
+      prevProductsRef.current = new Map(merged.map((p) => [p.id, JSON.stringify(p)]));
+      setProducts(merged);
+      setImportMessage(`Successfully imported ${inserted} products. ${skipped} existing/duplicate records were skipped. Existing records were not changed.`);
+    } catch (error) {
+      console.error("Product backup import failed", error);
+      setImportMessage(error instanceof Error ? error.message : "Import failed. Please try again.");
+    } finally {
+      setImportingProducts(false);
+    }
+  };
 
   const saveName = async () => {
     if (!user) return;
@@ -727,6 +807,25 @@ function Index() {
           >
             <History className="h-5 w-5" />
           </button>
+          {user && (
+            <label
+              title="Import product backup"
+              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl bg-primary-foreground/20"
+            >
+              <Upload className="h-5 w-5" />
+              <input
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                disabled={importingProducts}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void importProductBackup(file);
+                  e.currentTarget.value = "";
+                }}
+              />
+            </label>
+          )}
           <button
             onClick={() => setAddOpen(true)}
             aria-label="Add product"
@@ -747,6 +846,15 @@ function Index() {
         </div>
       </header>
 
+
+      {importMessage && (
+        <div className="mx-4 mt-3 rounded-xl border border-border bg-card px-3 py-2 text-xs text-foreground">
+          <div className="flex items-start justify-between gap-2">
+            <span>{importingProducts ? "Importing products..." : importMessage}</span>
+            <button onClick={() => setImportMessage(null)} aria-label="Dismiss import message"><X className="h-4 w-4" /></button>
+          </div>
+        </div>
+      )}
 
       <nav className="flex gap-2 overflow-x-auto bg-background px-4 py-3">
         {categories.map((c) => (
