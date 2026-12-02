@@ -1,0 +1,18 @@
+{
+  "name": "Orenzo Cheese POS",
+  "short_name": "Orenzo POS",
+  "description": "Simple point-of-sale for Orenzo Cheese: ring up sales and print receipts.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#F5C542",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
