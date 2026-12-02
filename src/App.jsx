@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Package, Search, Plus, Printer, LogOut, CheckCircle2, Clock3, ClipboardList, UserRound, Upload, X, Boxes, Filter, Download, History, Zap, Store, Trash2 } from "lucide-react";
+import { Package, Search, Plus, Printer, LogOut, CheckCircle2, Clock3, ClipboardList, UserRound, Upload, X, Boxes, Filter, Download, History, Zap, Store } from "lucide-react";
 
 const seed = [
  {id:"ORD-2026-001",buyer:"Maria Santos",platform:"Shopee",mop:"COD",packer:"Packer 1",status:"Pending",date:"2026-12-02",items:[{name:"Dairy Essence Quickmelt 2kg",qty:2,image:""},{name:"Parmesan Cheese 1kg",qty:1,image:""}]},
