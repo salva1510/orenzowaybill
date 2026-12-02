@@ -984,10 +984,13 @@ function Index() {
                   <ImagePlus className="h-3.5 w-3.5" />
                 </span>
               </span>
-              <span className="line-clamp-2 text-sm font-semibold text-card-foreground">
+              <span className="mb-1 inline-flex max-w-full self-start rounded-md bg-secondary px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-secondary-foreground">
+                {p.category || "Others"}
+              </span>
+              <span className="line-clamp-2 min-h-10 text-base font-extrabold leading-snug text-card-foreground">
                 {p.name}
               </span>
-              <span className="mt-1 text-sm font-bold text-primary tabular-nums">
+              <span className="mt-1 text-lg font-extrabold tracking-tight text-primary tabular-nums">
                 {peso(p.price)}
               </span>
               <span
