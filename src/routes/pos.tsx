@@ -188,6 +188,7 @@ function Index() {
   const [newName, setNewName] = useState("");
   const [newQuantity, setNewQuantity] = useState("");
   const [newPrice, setNewPrice] = useState("");
+  const [newProductCategory, setNewProductCategory] = useState("Cheese");
   const [newImage, setNewImage] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [historyQuery, setHistoryQuery] = useState("");
@@ -233,7 +234,7 @@ function Index() {
         name: newName.trim(),
         price,
         stock: qty,
-        category: "Others",
+        category: newProductCategory,
         emoji: "🧀",
         image: newImage ?? undefined,
       },
@@ -241,6 +242,7 @@ function Index() {
     setNewName("");
     setNewQuantity("");
     setNewPrice("");
+    setNewProductCategory("Cheese");
     setNewImage(null);
     setAddOpen(false);
   };
@@ -1568,6 +1570,16 @@ function Index() {
                 placeholder="Quantity"
                 className="w-full rounded-lg border border-border bg-card px-3 py-2.5 outline-none placeholder:text-muted-foreground"
               />
+              <select
+                value={newProductCategory}
+                onChange={(e) => setNewProductCategory(e.target.value)}
+                aria-label="Product category"
+                className="w-full rounded-lg border border-border bg-card px-3 py-2.5 outline-none"
+              >
+                {["Cheese", "Dairy", "Grocery", "Snacks", "Baking Supplies", "Packaging", "Store Supplies", "Frozen", "Others"].map((item) => (
+                  <option key={item} value={item}>{item}</option>
+                ))}
+              </select>
               <input
                 value={newPrice}
                 onChange={(e) => setNewPrice(e.target.value.replace(/[^0-9.]/g, ""))}
