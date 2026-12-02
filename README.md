@@ -19,7 +19,7 @@ bun run build
 
 ## Supabase
 
-Use the existing Lovable Supabase project. Copy `.env.example` to `.env` locally and fill in the existing project's URL and publishable key. Never commit `.env` or service-role credentials.
+Use the existing Lovable Supabase project. Copy `.env.example` to `.env` locally and fill in the existing project URL and publishable key. Never commit `.env` or service-role credentials.
 
 ## Production safety
 
@@ -29,4 +29,4 @@ See [MIGRATION-DEPLOYMENT.md](./MIGRATION-DEPLOYMENT.md) before configuring Clou
 
 ## Cloudflare deployment
 
-Cloudflare preview builds should use the Nitro deployment command configured in the Preview Base build settings: `npx nitro deploy --prebuilt`.
+Cloudflare Preview builds use `npx wrangler preview`. The Nitro-generated Wrangler configuration must include a top-level `previews` block. This is configured in `vite.config.ts` through `nitro.cloudflare.wrangler.previews`.
