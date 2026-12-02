@@ -10,7 +10,7 @@ export default defineConfig({
   nitro: {
     cloudflare: {
       wrangler: {
-        name: "salva1510-orenzowaybill",
+        name: "orenzowaybill",
         previews: {},
       },
     },
