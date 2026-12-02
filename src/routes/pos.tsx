@@ -421,6 +421,18 @@ function Index() {
     if (fresh.length) void pushHistoryEntries(fresh, user.id).catch((e) => console.error(e));
   }, [user, history]);
 
+  const classifyBackupCategory = (name: string, originalCategory?: string) => {
+    const n = name.toLowerCase();
+    if (/(tape|bubble wrap|fragile|food tray|lunch box|transparent tape)/.test(n)) return "Packaging";
+    if (/(towel|make up cotton|manicure|soap|ph care|enchanteur powder|lavender|charcoal|mug)/.test(n)) return "Store Supplies";
+    if (/(toblerone|kinder|kitkat|snickers|kopiko|motts|biscuit|tiny|truffles|bons|mini treats)/.test(n)) return "Snacks";
+    if (/(cheese|cheddar|mozz|parmesan|quickmelt|quick melt|kes[oó]|pizzamelt|pizza topping|cheesetub|swak|easymelt|premium bar|premium sliced|grated|shredded)/.test(n)) return "Cheese";
+    if (/(milk|cream|whip topping|oatside|banana milk|jersey|creamer)/.test(n)) return "Dairy";
+    if (/(dragee|sprinkle|crumbs|boba)/.test(n)) return "Baking Supplies";
+    if (/(sauce|spread|speculoos|biscoff|skippy|kewpie|catsup|dressing|honey|coffee|ovo)/.test(n)) return "Grocery";
+    return originalCategory && originalCategory !== "Others" ? originalCategory : "Grocery";
+  };
+
   const importProductBackup = async (file: File) => {
     if (!user) {
       setImportMessage("Please sign in with your admin account before importing.");
@@ -466,7 +478,7 @@ function Index() {
         name: p.name.trim(),
         price: Number(p.price) || 0,
         stock: Math.max(0, Number(p.stock) || 0),
-        category: typeof p.category === "string" && p.category.trim() ? p.category : "Others",
+        category: classifyBackupCategory(p.name, typeof p.category === "string" ? p.category : undefined),
         emoji: typeof p.emoji === "string" && p.emoji ? p.emoji : "🧀",
         favorite: Boolean(p.favorite),
         image: typeof p.image === "string" ? p.image : null,
@@ -482,7 +494,7 @@ function Index() {
         name: p.name.trim(),
         price: Number(p.price) || 0,
         stock: Math.max(0, Number(p.stock) || 0),
-        category: p.category || "Others",
+        category: classifyBackupCategory(p.name, p.category),
         emoji: p.emoji || "🧀",
       }));
       const merged = [...productsRef.current, ...imported];
