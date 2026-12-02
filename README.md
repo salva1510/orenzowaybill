@@ -26,3 +26,7 @@ Use the existing Lovable Supabase project. Copy `.env.example` to `.env` locally
 Do not run the SQL files in `drizzle/migrations` against the live database as part of a routine deployment. They are retained as historical schema references. Keep the existing Auth users, products, print history, packing orders, and roles.
 
 See [MIGRATION-DEPLOYMENT.md](./MIGRATION-DEPLOYMENT.md) before configuring Cloudflare.
+
+## Cloudflare deployment
+
+Cloudflare preview builds should use the Nitro deployment command configured in the Preview Base build settings: `npx nitro deploy --prebuilt`.
