@@ -1,29 +1,28 @@
-# Welcome to your Lovable project
+# Orenzo Print Waybill Pro
 
-This project was built with [Lovable](https://lovable.dev).
+Original Lovable TanStack Start application for Orenzo Cheese, including POS, receipt/waybill printing, packing orders, authentication, and Supabase cloud sync.
 
-## Build with Lovable
+## Local development
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+Requires Bun (lockfile is `bun.lock`).
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+```bash
+bun install --frozen-lockfile
+bun run dev
 ```
 
-## Built with
+Build:
 
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
+```bash
+bun run build
+```
+
+## Supabase
+
+Use the existing Lovable Supabase project. Copy `.env.example` to `.env` locally and fill in the existing project's URL and publishable key. Never commit `.env` or service-role credentials.
+
+## Production safety
+
+Do not run the SQL files in `drizzle/migrations` against the live database as part of a routine deployment. They are retained as historical schema references. Keep the existing Auth users, products, print history, packing orders, and roles.
+
+See [MIGRATION-DEPLOYMENT.md](./MIGRATION-DEPLOYMENT.md) before configuring Cloudflare.
