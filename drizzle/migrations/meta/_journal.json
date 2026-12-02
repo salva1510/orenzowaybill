@@ -1,0 +1,48 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1793834443182,
+      "tag": "0000_account_sync_profiles_products_print_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1793958340711,
+      "tag": "0001_roles_and_packing_orders",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793959276027,
+      "tag": "0002_add_packing_order_no",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1793959755137,
+      "tag": "0003_add_waybill_order_id",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794296359267,
+      "tag": "0004_packer_only_set_order_packed",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794442228844,
+      "tag": "0005_auto_create_profiles",
+      "breakpoints": true
+    }
+  ]
+}

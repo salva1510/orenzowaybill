@@ -1,0 +1,1 @@
+ALTER TABLE public.packing_orders ADD COLUMN waybill_order_id text NOT NULL DEFAULT '';

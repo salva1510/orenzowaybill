@@ -1,0 +1,18 @@
+{
+  "id": "feda0629-b4f4-4e39-9593-071877a76cc7",
+  "prevId": "183e9ec0-1d8f-4b6e-baf6-be4849c3a803",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {},
+  "enums": {},
+  "schemas": {},
+  "views": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

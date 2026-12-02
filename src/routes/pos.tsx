@@ -1,0 +1,1681 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Minus,
+  Plus,
+  Search,
+  ShoppingCart,
+  Trash2,
+  Printer,
+  Store,
+  X,
+  Bluetooth,
+  History,
+  Star,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Zap,
+  ImagePlus,
+  UserRound,
+  Package,
+  ArrowRight,
+} from "lucide-react";
+import { Receipt, type ReceiptData } from "@/components/pos/Receipt";
+import { printReceiptViaBluetooth, isBluetoothSupported } from "@/lib/bluetooth-printer";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuthUser, signOut } from "@/lib/auth-store";
+import {
+  type Product,
+  type HistoryEntry,
+  syncAll,
+  pushProducts,
+  deleteProductIds,
+  pushHistoryEntries,
+  deleteHistoryIds,
+  getProfileName,
+  ensureProfileName,
+  saveProfileName,
+  newId,
+  pruneHistory,
+  HISTORY_RETENTION_DAYS,
+} from "@/lib/cloud-sync";
+
+export const Route = createFileRoute("/pos")({
+  head: () => ({
+    meta: [
+      { title: "Orenzo Cheese POS — Print Receipts" },
+      {
+        name: "description",
+        content:
+          "Ring up sales fast and print thermal receipts with whole-number quantities.",
+      },
+      { property: "og:title", content: "Orenzo Cheese POS — Print Receipts" },
+      {
+        property: "og:description",
+        content:
+          "Sell, total, and print a thermal receipt straight from your phone.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: Index,
+});
+
+const PRODUCTS: Product[] = [];
+const SAMPLE_PRODUCT_IDS = new Set(Array.from({ length: 12 }, (_, index) => `p${index + 1}`));
+
+const STORAGE_KEY = "orenzo-products";
+const HISTORY_KEY = "orenzo-print-history";
+
+function loadHistory(): HistoryEntry[] {
+  try {
+    const raw = localStorage.getItem(HISTORY_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return pruneHistory(
+          parsed.filter(
+            (e): e is HistoryEntry =>
+              typeof e === "object" && e !== null && typeof e.printedAt === "string",
+          ),
+        );
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
+function dayLabel(iso: string): string {
+  const d = new Date(iso);
+  return d.toLocaleDateString("en-PH", {
+    weekday: "short",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    timeZone: "Asia/Manila",
+  });
+}
+
+// Calendar day in Manila time — the day a print really belongs to for the owner.
+function manilaDay(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+}
+
+function manilaToday(): string {
+  return manilaDay(new Date().toISOString());
+}
+
+// Printed quantity: missing, blank or non-positive still counts as one item.
+function itemQty(qty: number): number {
+  const q = Number(qty);
+  return Number.isFinite(q) && q > 0 ? q : 1;
+}
+
+function timeLabel(iso: string): string {
+  return new Date(iso).toLocaleTimeString("en-PH", {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+const CATALOG_VERSION = "2026-11-12";
+
+function loadProducts(): Product[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed.filter(
+          (product): product is Product =>
+            typeof product === "object" &&
+            product !== null &&
+            typeof product.id === "string" &&
+            !SAMPLE_PRODUCT_IDS.has(product.id),
+        );
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return PRODUCTS;
+}
+
+const peso = (n: number) =>
+  "₱" + n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const readImageFile = (file: File): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const max = 256;
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        canvas.getContext("2d")?.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.8));
+      };
+      img.onerror = reject;
+      img.src = String(reader.result);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+
+type CartItem = { product: Product; qty: number };
+
+function Index() {
+  const [products, setProducts] = useState<Product[]>(loadProducts);
+  const [history, setHistory] = useState<HistoryEntry[]>(loadHistory);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyLimit, setHistoryLimit] = useState(60);
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [instantOpen, setInstantOpen] = useState(false);
+  const [instantDay, setInstantDay] = useState<string | null>(null);
+  const [showTotals, setShowTotals] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newQuantity, setNewQuantity] = useState("");
+  const [newPrice, setNewPrice] = useState("");
+  const [newImage, setNewImage] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [historyQuery, setHistoryQuery] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
+  const [pinInput, setPinInput] = useState("");
+  const [pinError, setPinError] = useState(false);
+  const [category, setCategory] = useState("All");
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
+  }, [products]);
+
+  useEffect(() => {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+  }, [history]);
+
+  // Only the last 7 days of prints are kept, even if the app stays open
+  // past midnight — trimming on reopen catches a long-open tab.
+  useEffect(() => {
+    const trim = () =>
+      setHistory((h) => {
+        const kept = pruneHistory(h);
+        return kept.length === h.length ? h : kept;
+      });
+    trim();
+    document.addEventListener("visibilitychange", trim);
+    return () => document.removeEventListener("visibilitychange", trim);
+  }, []);
+
+  const categories = useMemo(
+    () => ["All", ...Array.from(new Set(products.map((p) => p.category)))],
+    [products],
+  );
+
+  const addProduct = () => {
+    if (!newName.trim()) return;
+    const qty = Math.max(0, Number.parseInt(newQuantity.replace(/[^0-9]/g, ""), 10) || 0);
+    const price = Math.max(0, Number.parseFloat(newPrice.replace(/[^0-9.]/g, "")) || 0);
+    setProducts((ps) => [
+      ...ps,
+      {
+        id: newId(),
+        name: newName.trim(),
+        price,
+        stock: qty,
+        category: "Others",
+        emoji: "🧀",
+        image: newImage ?? undefined,
+      },
+    ]);
+    setNewName("");
+    setNewQuantity("");
+    setNewPrice("");
+    setNewImage(null);
+    setAddOpen(false);
+  };
+
+  const removeProduct = (id: string) => {
+    setProducts((ps) => ps.filter((p) => p.id !== id));
+    setCart((c) => c.filter((i) => i.product.id !== id));
+  };
+
+  const DELETE_PIN = "8080";
+  const confirmDeleteProduct = () => {
+    if (!deleteTarget) return;
+    if (pinInput !== DELETE_PIN) {
+      setPinError(true);
+      return;
+    }
+    removeProduct(deleteTarget.id);
+    setDeleteTarget(null);
+    setPinInput("");
+    setPinError(false);
+  };
+
+  const toggleFavorite = (id: string) => {
+    setProducts((ps) => ps.map((p) => (p.id === id ? { ...p, favorite: !p.favorite } : p)));
+  };
+
+  const setProductImage = (id: string, image: string) => {
+    setProducts((ps) => ps.map((p) => (p.id === id ? { ...p, image } : p)));
+    setCart((items) =>
+      items.map((item) =>
+        item.product.id === id ? { ...item, product: { ...item.product, image } } : item,
+      ),
+    );
+  };
+
+  const pickProductImage = (id: string) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (file) setProductImage(id, await readImageFile(file));
+    };
+    input.click();
+  };
+
+  const setProductPrice = (id: string, price: number) => {
+    const nextPrice = Math.max(0, price);
+    setProducts((ps) => ps.map((p) => (p.id === id ? { ...p, price: nextPrice } : p)));
+    setCart((items) =>
+      items.map((item) =>
+        item.product.id === id
+          ? { ...item, product: { ...item.product, price: nextPrice } }
+          : item,
+      ),
+    );
+  };
+
+  const favorites = useMemo(() => products.filter((p) => p.favorite), [products]);
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [discount, setDiscount] = useState(0);
+  const [customerName, setCustomerName] = useState("");
+  const [mop, setMop] = useState("");
+  const [receipt, setReceipt] = useState<ReceiptData | null>(null);
+  const [btStatus, setBtStatus] = useState<"idle" | "printing">("idle");
+  const [btError, setBtError] = useState<string | null>(null);
+
+  // ---- Account & cloud sync ----
+  const navigate = useNavigate();
+  const user = useAuthUser();
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [profileName, setProfileName] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileSaved, setProfileSaved] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+
+  // Packers (non-admin accounts) get their own home: the packing orders list.
+  useEffect(() => {
+    if (!user) return;
+    let alive = true;
+    void supabase
+      .rpc("has_role", { _user_id: user.id, _role: "admin" })
+      .then(({ data, error }) => {
+        if (alive && !error && data === false) void navigate({ to: "/orders", replace: true });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [user, navigate]);
+
+  const productsRef = useRef(products);
+  const historyRef = useRef(history);
+  useEffect(() => {
+    productsRef.current = products;
+    historyRef.current = history;
+  }, [products, history]);
+
+  const syncingRef = useRef(false);
+  const readyRef = useRef(false);
+  const lastSyncedUserIdRef = useRef<string | null>(null);
+  const prevProductsRef = useRef<Map<string, string>>(new Map());
+  const syncedHistoryIdsRef = useRef<Set<string>>(new Set());
+
+  // First sync after sign-in: push this device's local data up, pull the
+  // account's data down. Device-local records are never discarded.
+  useEffect(() => {
+    if (!user || syncingRef.current) return;
+    if (lastSyncedUserIdRef.current === user.id) return;
+    lastSyncedUserIdRef.current = user.id;
+    syncingRef.current = true;
+    readyRef.current = false;
+    (async () => {
+      try {
+        // One-time catalog reset: the shared catalog was replaced in every
+        // account, so this device's old local products are not re-uploaded.
+        const CATALOG_KEY = "orenzo-catalog-version";
+        const resetCatalog = localStorage.getItem(CATALOG_KEY) !== CATALOG_VERSION;
+        const result = await syncAll(
+          resetCatalog ? [] : productsRef.current,
+          historyRef.current,
+        );
+        if (resetCatalog) {
+          localStorage.setItem(CATALOG_KEY, CATALOG_VERSION);
+          setCart([]);
+        }
+        if (Object.keys(result.remap).length) {
+          setCart((items) =>
+            items.map((i) => ({
+              ...i,
+              product: { ...i.product, id: result.remap[i.product.id] ?? i.product.id },
+            })),
+          );
+        }
+        setProducts(result.products);
+        setHistory(result.history);
+        syncedHistoryIdsRef.current = new Set(result.history.map((e) => e.id));
+        prevProductsRef.current = new Map(result.products.map((p) => [p.id, JSON.stringify(p)]));
+        readyRef.current = true;
+        setProfileName(await ensureProfileName(user));
+        setSyncError(null);
+      } catch (err) {
+        console.error("Sync failed", err);
+        setSyncError(
+          "Sync failed — your records stay saved on this device. Check your connection and reopen the app.",
+        );
+      } finally {
+        syncingRef.current = false;
+      }
+    })();
+  }, [user]);
+
+  // Signed in: push changed products up (changed rows only, so records deleted
+  // on another device are not resurrected) and delete removed ones. The prev
+  // snapshot is seeded by the sync, so the sync's own setState never pushes.
+  useEffect(() => {
+    if (!user || !readyRef.current || syncingRef.current) return;
+    const prev = prevProductsRef.current;
+    const removed = Array.from(prev.keys()).filter((id) => !products.some((p) => p.id === id));
+    const changed = products.filter((p) => prev.get(p.id) !== JSON.stringify(p));
+    prevProductsRef.current = new Map(products.map((p) => [p.id, JSON.stringify(p)]));
+    if (removed.length) void deleteProductIds(removed).catch((e) => console.error(e));
+    if (changed.length) void pushProducts(changed, user.id).catch((e) => console.error(e));
+  }, [user, products]);
+
+  // Signed in: push new print records up and delete removed ones. The synced
+  // id set is seeded by the sync, so the sync's own setState never pushes.
+  useEffect(() => {
+    if (!user || !readyRef.current || syncingRef.current) return;
+    const prev = syncedHistoryIdsRef.current;
+    const removed = Array.from(prev).filter((id) => !history.some((e) => e.id === id));
+    const fresh = history.filter((e) => !prev.has(e.id));
+    console.info("[sync-debug] history effect", { ready: readyRef.current, syncing: syncingRef.current, freshCount: fresh.length, historyCount: history.length });
+    syncedHistoryIdsRef.current = new Set(history.map((e) => e.id));
+    if (removed.length) void deleteHistoryIds(removed).catch((e) => console.error(e));
+    if (fresh.length) void pushHistoryEntries(fresh, user.id).catch((e) => console.error(e));
+  }, [user, history]);
+
+  const saveName = async () => {
+    if (!user) return;
+    setSavingProfile(true);
+    try {
+      await saveProfileName(user.id, profileName);
+      setProfileSaved(true);
+      setTimeout(() => setProfileSaved(false), 1500);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setAccountOpen(false);
+    readyRef.current = false;
+    prevProductsRef.current = new Map();
+    syncedHistoryIdsRef.current = new Set();
+    setProfileName("");
+    setSyncError(null);
+    await signOut();
+    void navigate({ to: "/" });
+  };
+
+  const printBluetooth = async (data: ReceiptData) => {
+    setBtError(null);
+    setBtStatus("printing");
+    try {
+      await printReceiptViaBluetooth(data);
+    } catch (err) {
+      setBtError(err instanceof Error ? err.message : "Print failed. Please try again.");
+    } finally {
+      setBtStatus("idle");
+    }
+  };
+
+  const filtered = useMemo(
+    () =>
+      products.filter(
+        (p) =>
+          (category === "All" || p.category === category) &&
+          p.name.toLowerCase().includes(query.trim().toLowerCase()),
+      ),
+    [query, category, products],
+  );
+
+  const subtotal = cart.reduce((s, i) => s + i.product.price * i.qty, 0);
+  const total = Math.max(0, subtotal - discount);
+  const totalQty = cart.reduce((s, i) => s + i.qty, 0);
+
+  // Quantity is stored as a whole number only.
+  const setQty = (id: string, qty: number) => {
+    const n = Math.trunc(qty);
+    setCart((c) =>
+      n <= 0
+        ? c.filter((i) => i.product.id !== id)
+        : c.map((i) => (i.product.id === id ? { ...i, qty: n } : i)),
+    );
+  };
+
+  const addToCart = (p: Product) =>
+    setCart((c) => {
+      const existing = c.find((i) => i.product.id === p.id);
+      return existing
+        ? c.map((i) => (i.product.id === p.id ? { ...i, qty: i.qty + 1 } : i))
+        : [...c, { product: p, qty: 1 }];
+    });
+
+  // After totaling, print straight away via Bluetooth where supported.
+  const checkout = () => {
+    if (!cart.length) return;
+    const data: ReceiptData = {
+      storeName: "Orenzo Cheese",
+      customerName: customerName.trim() || "—",
+      mop: mop || "—",
+      items: cart.map((i) => ({
+        id: i.product.id,
+        name: i.product.name,
+        price: i.product.price,
+        qty: Math.trunc(i.qty),
+      })),
+    };
+    setReceipt(data);
+    setCartOpen(false);
+    setHistory((h) => [
+      {
+        id: newId(),
+        printedAt: new Date().toISOString(),
+        customerName: data.customerName,
+        mop: data.mop,
+        items: data.items,
+      },
+      ...h,
+    ]);
+    if (isBluetoothSupported()) {
+      void printBluetooth(data);
+    }
+  };
+
+  const filteredHistory = useMemo(() => {
+    const q = historyQuery.trim().toLowerCase();
+    if (!q) return history;
+    return history.filter(
+      (entry) =>
+        entry.customerName.toLowerCase().includes(q) ||
+        entry.mop.toLowerCase().includes(q) ||
+        entry.items.some((item) => item.name.toLowerCase().includes(q)),
+    );
+  }, [history, historyQuery]);
+
+  const groupedHistory = useMemo(() => {
+    let shown = 0;
+    const groups = new Map<string, HistoryEntry[]>();
+    for (const entry of filteredHistory) {
+      if (shown++ >= historyLimit) break;
+      const label = dayLabel(entry.printedAt);
+      const list = groups.get(label);
+      if (list) list.push(entry);
+      else groups.set(label, [entry]);
+    }
+    return Array.from(groups.entries());
+  }, [filteredHistory, historyLimit]);
+
+  // Per-day totals: item name -> total qty printed that day.
+  const dayTotals = useMemo(() => {
+    const groups = new Map<string, { items: Map<string, number>; totalQty: number }>();
+    for (const entry of filteredHistory) {
+      const label = dayLabel(entry.printedAt);
+      let group = groups.get(label);
+      if (!group) {
+        group = { items: new Map(), totalQty: 0 };
+        groups.set(label, group);
+      }
+      for (const item of entry.items) {
+        const name = (item.name || "Unknown").trim();
+        if (!name) continue;
+        const qty = itemQty(item.qty);
+        group.items.set(name, (group.items.get(name) ?? 0) + qty);
+        group.totalQty += qty;
+      }
+    }
+    return Array.from(groups.entries()).map(
+      ([day, { items, totalQty }]) => [
+        day,
+        Array.from(items.entries()).sort((a, b) => b[1] - a[1]),
+        totalQty,
+      ] as const,
+    );
+  }, [filteredHistory]);
+
+  // Grand totals across all filtered records.
+  const grandTotals = useMemo(() => {
+    const items = new Map<string, number>();
+    let totalQty = 0;
+    for (const entry of filteredHistory) {
+      for (const item of entry.items) {
+        const name = (item.name || "Unknown").trim();
+        if (!name) continue;
+        const qty = itemQty(item.qty);
+        items.set(name, (items.get(name) ?? 0) + qty);
+        totalQty += qty;
+      }
+    }
+    return {
+      items: Array.from(items.entries()).sort((a, b) => b[1] - a[1]),
+      totalQty,
+      receipts: filteredHistory.length,
+    };
+  }, [filteredHistory]);
+
+  // Daily summary per item: one card grid per Manila calendar day, largest qty first.
+  const dailySummary = useMemo(() => {
+    const groups = new Map<string, Map<string, number>>();
+    for (const entry of history) {
+      const key = manilaDay(entry.printedAt);
+      if (!key) continue;
+      let items = groups.get(key);
+      if (!items) {
+        items = new Map();
+        groups.set(key, items);
+      }
+      for (const item of entry.items) {
+        const name = (item.name || "Unknown").trim();
+        if (!name) continue;
+        items.set(name, (items.get(name) ?? 0) + itemQty(item.qty));
+      }
+    }
+    return Array.from(groups.entries())
+      .map(([day, items]) => {
+        const list = Array.from(items.entries()).sort((a, b) => b[1] - a[1]);
+        return {
+          day,
+          items: list,
+          total: list.reduce((sum, [, qty]) => sum + qty, 0),
+        };
+      })
+      .filter((d) => d.items.length > 0)
+      .sort((a, b) => (a.day < b.day ? 1 : -1));
+  }, [history]);
+
+  const downloadSummaryCsv = () => {
+    let csv = "Date,Item,Qty\n";
+    for (const day of dailySummary) {
+      for (const [name, qty] of day.items) {
+        csv += `${day.day},"${name.replace(/"/g, '""')}",${qty}\n`;
+      }
+    }
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `daily-per-item-${manilaToday()}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  // Instant-only summary per day: entries whose MOP is "Instant".
+  // "total" counts only the instant waybills (receipts) printed that day — not the products.
+  const instantSummary = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const entry of history) {
+      if (entry.mop.trim().toLowerCase() !== "instant") continue;
+      const key = manilaDay(entry.printedAt);
+      if (!key) continue;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .map(([day, total]) => ({ day, total }))
+      .sort((a, b) => (a.day < b.day ? 1 : -1));
+  }, [history]);
+
+  const instantCurrent = instantSummary.find((d) => d.day === instantDay) ?? instantSummary[0] ?? null;
+
+  // Instant waybills printed today, shown on the header Instant button.
+  const todayInstant = instantSummary.find((d) => d.day === manilaToday())?.total ?? 0;
+
+  // Items printed today, shown on the header Total items button.
+  const todayItems = useMemo(() => {
+    const today = manilaToday();
+    return history.reduce(
+      (sum, e) =>
+        manilaDay(e.printedAt) === today
+          ? sum + e.items.reduce((s, i) => s + itemQty(i.qty), 0)
+          : sum,
+      0,
+    );
+  }, [history]);
+
+  const newSale = () => {
+    setReceipt(null);
+    setCart([]);
+    setDiscount(0);
+    setCustomerName("");
+    setMop("");
+    setCartOpen(false);
+  };
+
+  return (
+    <div className="min-h-screen bg-background pb-28">
+      <header className="sticky top-0 z-20 bg-brand-gradient px-4 pt-5 pb-4 text-primary-foreground">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-foreground/20">
+            <Store className="h-5 w-5" />
+          </div>
+          <div className="flex-1">
+            <p className="text-xs opacity-80">New Sale</p>
+            <h1 className="text-lg font-bold">Orenzo Cheese</h1>
+          </div>
+          {user && (
+            <Link
+              to="/orders"
+              aria-label="Packing orders"
+              className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-foreground/20"
+            >
+              <Package className="h-5 w-5" />
+            </Link>
+          )}
+          <button
+            onClick={() => setAccountOpen(true)}
+            aria-label={user ? "Account" : "Sign in"}
+            className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-foreground/20"
+          >
+            <UserRound className="h-5 w-5" />
+          </button>
+          <button
+            onClick={() => setSummaryOpen(true)}
+            className="rounded-xl bg-primary-foreground/15 px-3 py-1.5 text-right"
+          >
+            <p className="text-[10px] opacity-80">Total items</p>
+            <p className="text-sm font-bold tabular-nums">{todayItems}</p>
+          </button>
+          <button
+            onClick={() => setInstantOpen(true)}
+            aria-label="Instant prints"
+            className="rounded-xl bg-primary-foreground/15 px-3 py-1.5 text-right"
+          >
+            <p className="flex items-center justify-end gap-1 text-[10px] opacity-80">
+              <Zap className="h-3 w-3" />
+              Instant
+            </p>
+            <p className="text-sm font-bold tabular-nums">{todayInstant}</p>
+          </button>
+
+          <button
+            onClick={() => setHistoryOpen(true)}
+            aria-label="Print history"
+            className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-foreground/20"
+          >
+            <History className="h-5 w-5" />
+          </button>
+          <button
+            onClick={() => setAddOpen(true)}
+            aria-label="Add product"
+            className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-foreground/20"
+          >
+            <Plus className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="mt-4 flex items-center gap-2 rounded-xl bg-card px-3 py-2.5 text-foreground shadow-card">
+          <Search className="h-4 w-4 text-muted-foreground" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search products..."
+            className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+          />
+        </div>
+      </header>
+
+
+      <nav className="flex gap-2 overflow-x-auto bg-background px-4 py-3">
+        {categories.map((c) => (
+          <button
+            key={c}
+            onClick={() => setCategory(c)}
+            className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              category === c
+                ? "border-transparent bg-primary text-primary-foreground"
+                : "border-border bg-card text-muted-foreground"
+            }`}
+          >
+            {c}
+          </button>
+        ))}
+      </nav>
+
+      {favorites.length > 0 && (
+        <section className="px-4 pb-3">
+          <div className="mb-2 flex items-center gap-1.5">
+            <Star className="h-3.5 w-3.5 fill-primary text-primary" />
+            <h2 className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
+              Favorites
+            </h2>
+          </div>
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {favorites.map((p) => {
+              const inCart = cart.find((i) => i.product.id === p.id)?.qty ?? 0;
+              return (
+                <button
+                  key={p.id}
+                  onClick={() => addToCart(p)}
+                  className="relative flex shrink-0 items-center gap-2 rounded-full border border-border bg-card py-2 pr-4 pl-2.5 shadow-card transition-transform active:scale-[0.97]"
+                >
+                  {p.image ? (
+                    <img src={p.image} alt="" className="h-6 w-6 rounded-full object-cover" />
+                  ) : (
+                    <span className="text-xl">{p.emoji || "🧀"}</span>
+                  )}
+                  <span className="max-w-28 truncate text-xs font-semibold text-card-foreground">
+                    {p.name}
+                  </span>
+                  {inCart > 0 && (
+                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground tabular-nums">
+                      {inCart}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      <main className="grid grid-cols-2 gap-3 px-4 sm:grid-cols-3 lg:grid-cols-4">
+        {filtered.map((p) => {
+          const inCart = cart.find((i) => i.product.id === p.id)?.qty ?? 0;
+          return (
+            <button
+              key={p.id}
+              onClick={() => addToCart(p)}
+              className="relative flex flex-col rounded-2xl border border-border bg-card p-3 text-left shadow-card transition-transform active:scale-[0.97]"
+            >
+              <span
+                role="button"
+                tabIndex={0}
+                aria-label={`Delete ${p.name}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setPinInput("");
+                  setPinError(false);
+                  setDeleteTarget(p);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.stopPropagation();
+                    setPinInput("");
+                    setPinError(false);
+                    setDeleteTarget(p);
+                  }
+                }}
+                className="absolute top-2 left-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-background/90 text-muted-foreground shadow-card"
+              >
+                <Trash2 className="h-4 w-4" />
+              </span>
+              {inCart > 0 && (
+                <span className="absolute top-2 right-2 z-10 flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground tabular-nums">
+                  {inCart}
+                </span>
+              )}
+              <span className="relative mb-2 flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl bg-secondary text-5xl">
+                {p.image ? (
+                  <img src={p.image} alt={p.name} className="h-full w-full object-cover" />
+                ) : (
+                  p.emoji || "🧀"
+                )}
+                <span
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Change image for ${p.name}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    pickProductImage(p.id);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.stopPropagation();
+                      pickProductImage(p.id);
+                    }
+                  }}
+                  className="absolute right-1 bottom-1 flex h-6 w-6 items-center justify-center rounded-full bg-background/80 text-muted-foreground"
+                >
+                  <ImagePlus className="h-3.5 w-3.5" />
+                </span>
+              </span>
+              <span className="line-clamp-2 text-sm font-semibold text-card-foreground">
+                {p.name}
+              </span>
+              <span className="mt-1 text-sm font-bold text-primary tabular-nums">
+                {peso(p.price)}
+              </span>
+              <span
+                role="button"
+                tabIndex={0}
+                aria-label={p.favorite ? `Remove ${p.name} from favorites` : `Mark ${p.name} as favorite`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleFavorite(p.id);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.stopPropagation();
+                    toggleFavorite(p.id);
+                  }
+                }}
+                className="absolute right-2 bottom-2 flex h-6 w-6 items-center justify-center rounded-full bg-secondary"
+              >
+                <Star
+                  className={`h-3.5 w-3.5 ${p.favorite ? "fill-primary text-primary" : "text-muted-foreground"}`}
+                />
+              </span>
+            </button>
+          );
+        })}
+        {!filtered.length && (
+          <div className="col-span-full flex flex-col items-center py-10 text-center">
+            <p className="text-sm font-semibold text-foreground">No products yet</p>
+            <p className="mt-1 text-xs text-muted-foreground">Add your own products to start selling.</p>
+            <button
+              onClick={() => setAddOpen(true)}
+              className="mt-4 flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground"
+            >
+              <Plus className="h-4 w-4" />
+              Add Product
+            </button>
+          </div>
+        )}
+      </main>
+
+      {/* Bottom bar */}
+      {cart.length > 0 && !cartOpen && !receipt && (
+        <button
+          onClick={() => setCartOpen(true)}
+          className="fixed inset-x-4 bottom-4 z-30 flex items-center justify-between rounded-2xl bg-primary px-5 py-4 text-primary-foreground shadow-card"
+        >
+          <span className="flex items-center gap-2 text-sm font-semibold">
+            <ShoppingCart className="h-4 w-4" />
+            {totalQty} item{totalQty > 1 ? "s" : ""}
+          </span>
+          <span className="text-base font-bold tabular-nums">{peso(total)}</span>
+        </button>
+      )}
+
+      {/* Cart sheet */}
+      {cartOpen && !receipt && (
+        <div className="fixed inset-0 z-40 flex flex-col justify-end bg-foreground/40">
+          <div className="max-h-[88vh] overflow-y-auto rounded-t-3xl bg-background p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-base font-bold">Current Order</h2>
+              <button
+                onClick={() => setCartOpen(false)}
+                className="rounded-full bg-secondary p-2 text-secondary-foreground"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              {cart.map(({ product, qty }) => (
+                <div
+                  key={product.id}
+                  className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3"
+                >
+                  <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-secondary text-xl">
+                    {product.image ? (
+                      <img src={product.image} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      product.emoji
+                    )}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold">{product.name}</p>
+                    <label className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                      <span>₱</span>
+                      <input
+                        aria-label={`Price for ${product.name}`}
+                        inputMode="decimal"
+                        value={product.price || ""}
+                        onChange={(e) => {
+                          const cleaned = e.target.value.replace(/[^0-9.]/g, "");
+                          setProductPrice(product.id, Number.parseFloat(cleaned) || 0);
+                        }}
+                        className="w-24 rounded border border-border bg-background px-2 py-1 text-xs font-semibold text-foreground tabular-nums outline-none"
+                      />
+                      <span>× {qty}</span>
+                    </label>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => setQty(product.id, qty - 1)}
+                      className="rounded-lg bg-secondary p-1.5 text-secondary-foreground"
+                      aria-label="Decrease"
+                    >
+                      {qty === 1 ? <Trash2 className="h-4 w-4" /> : <Minus className="h-4 w-4" />}
+                    </button>
+                    <input
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      value={qty}
+                      onChange={(e) => {
+                        const digits = e.target.value.replace(/[^0-9]/g, "");
+                        setQty(product.id, digits ? Number.parseInt(digits, 10) : 0);
+                      }}
+                      className="w-10 rounded-lg border border-border bg-background py-1 text-center text-sm font-semibold tabular-nums outline-none"
+                    />
+                    <button
+                      onClick={() => setQty(product.id, qty + 1)}
+                      className="rounded-lg bg-primary p-1.5 text-primary-foreground"
+                      aria-label="Increase"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-4 rounded-2xl border border-border bg-card p-4 text-sm">
+              <label className="text-xs font-semibold text-muted-foreground">Customer Name</label>
+              <input
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+                placeholder="Enter customer name"
+                className="mt-1.5 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground"
+              />
+            </div>
+
+            <div className="mt-4 rounded-2xl border border-border bg-card p-4 text-sm">
+              <label className="text-xs font-semibold text-muted-foreground">MOP</label>
+              <input
+                value={mop}
+                onChange={(e) => setMop(e.target.value)}
+                placeholder="e.g. TikTok, Shopee, Lazada"
+                className="mt-1.5 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground"
+              />
+              <div className="mt-2 flex flex-wrap gap-2">
+                {["TikTok", "Shopee", "Lazada", "Instant"].map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setMop(c)}
+                    className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                      mop === c
+                        ? "border-transparent bg-primary text-primary-foreground"
+                        : "border-border bg-secondary text-secondary-foreground"
+                    }`}
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-4 space-y-2 rounded-2xl border border-border bg-card p-4 text-sm">
+              <div className="flex justify-between text-muted-foreground">
+                <span>Subtotal ({totalQty} items)</span>
+                <span className="tabular-nums">{peso(subtotal)}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Discount</span>
+                <input
+                  inputMode="decimal"
+                  value={discount || ""}
+                  placeholder="0"
+                  onChange={(e) =>
+                    setDiscount(Number.parseFloat(e.target.value.replace(/[^0-9.]/g, "")) || 0)
+                  }
+                  className="w-24 rounded-lg border border-border bg-background px-2 py-1 text-right tabular-nums outline-none"
+                />
+              </div>
+              <div className="flex justify-between border-t border-border pt-2 text-base font-bold">
+                <span>Total</span>
+                <span className="tabular-nums">{peso(total)}</span>
+              </div>
+            </div>
+
+            <button
+              disabled={!cart.length || btStatus === "printing"}
+              onClick={checkout}
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-primary py-4 text-sm font-bold text-primary-foreground disabled:opacity-40"
+            >
+              {isBluetoothSupported() ? (
+                <>
+                  <Bluetooth className="h-4 w-4" />
+                  {btStatus === "printing" ? "Printing..." : `Charge & Print ${peso(total)}`}
+                </>
+              ) : (
+                <>
+                  <Printer className="h-4 w-4" />
+                  Charge & Show Receipt
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Daily summary per item modal */}
+      {summaryOpen && (
+        <div className="fixed inset-0 z-40 overflow-y-auto bg-background p-4">
+          <div className="mx-auto max-w-lg">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h2 className="text-xl font-bold uppercase">Daily Summary Per Item</h2>
+              <button
+                onClick={() => setSummaryOpen(false)}
+                aria-label="Close"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-destructive text-destructive-foreground"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {dailySummary.length ? (
+              <>
+                {dailySummary.map((day) => (
+                  <section key={day.day} className="mb-5">
+                    <div className="sticky top-0 z-10 mb-2 flex items-center gap-2 rounded-lg bg-foreground px-3 py-2 text-background">
+                      <Calendar className="h-4 w-4 shrink-0 text-destructive" />
+                      <p className="truncate text-sm font-bold">
+                        {day.day} — {day.total} total
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-5 gap-2">
+                      {day.items.map(([name, qty]) => (
+                        <div
+                          key={name}
+                          className="rounded-lg border border-border bg-muted/50 px-1.5 py-3 text-center"
+                        >
+                          <p className="line-clamp-2 min-h-[2rem] break-words text-[11px] leading-tight">
+                            {name}
+                          </p>
+                          <p className="mt-1.5 text-lg font-extrabold tabular-nums">{qty}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+                <button
+                  onClick={downloadSummaryCsv}
+                  className="mt-1 w-full rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground"
+                >
+                  ⬇️ DOWNLOAD CSV
+                </button>
+                <div className="h-20" />
+              </>
+            ) : (
+              <p className="py-10 text-center text-sm text-muted-foreground">
+                No printed items yet.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Instant prints per day modal */}
+      {instantOpen && (
+        <div className="fixed inset-0 z-40 overflow-y-auto bg-background p-4">
+          <div className="mx-auto max-w-lg">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h2 className="flex items-center gap-2 text-xl font-bold uppercase">
+                <Zap className="h-5 w-5 text-primary" />
+                Instant
+              </h2>
+              <button
+                onClick={() => setInstantOpen(false)}
+                aria-label="Close"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-destructive text-destructive-foreground"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {instantCurrent ? (
+              <>
+                <div className="mb-4 flex items-center justify-between gap-1 rounded-xl bg-foreground px-3 py-3 text-background">
+                  <button
+                    onClick={() =>
+                      setInstantDay(
+                        instantSummary[
+                          Math.min(instantSummary.indexOf(instantCurrent) + 1, instantSummary.length - 1)
+                        ]?.day ?? null,
+                      )
+                    }
+                    disabled={instantSummary.indexOf(instantCurrent) >= instantSummary.length - 1}
+                    aria-label="Previous day"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg bg-background/15 disabled:opacity-30"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <p className="flex min-w-0 items-center gap-2 text-sm font-bold">
+                    <Calendar className="h-4 w-4 shrink-0 text-destructive" />
+                    <span className="truncate">
+                      {instantCurrent.day} — {instantCurrent.total} total
+                    </span>
+                  </p>
+                  <button
+                    onClick={() =>
+                      setInstantDay(
+                        instantSummary[Math.max(instantSummary.indexOf(instantCurrent) - 1, 0)]?.day ??
+                          null,
+                      )
+                    }
+                    disabled={instantSummary.indexOf(instantCurrent) <= 0}
+                    aria-label="Next day"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg bg-background/15 disabled:opacity-30"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <div className="rounded-2xl border border-border bg-muted/50 px-6 py-12 text-center">
+                  <p className="text-6xl font-bold tabular-nums">{instantCurrent.total}</p>
+                  <p className="mt-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                    instant printed
+                  </p>
+                </div>
+              </>
+            ) : (
+              <p className="py-10 text-center text-sm text-muted-foreground">
+                No instant prints yet.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Print history modal */}
+      {historyOpen && !receipt && (
+        <div className="fixed inset-0 z-40 flex flex-col justify-end bg-foreground/40">
+          <div className="max-h-[88vh] overflow-y-auto rounded-t-3xl bg-background p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-base font-bold">Print History</h2>
+              <button
+                onClick={() => setShowTotals((s) => !s)}
+                aria-pressed={showTotals}
+                className={`rounded-xl px-3 py-2 text-xs font-bold ${
+                  showTotals
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-secondary text-secondary-foreground"
+                }`}
+              >
+                Total Items
+              </button>
+              <button
+                onClick={() => setHistoryOpen(false)}
+                className="rounded-full bg-secondary p-2 text-secondary-foreground"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mb-3 flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2.5 text-sm">
+              <Search className="h-4 w-4 text-muted-foreground" />
+              <input
+                value={historyQuery}
+                onChange={(e) => setHistoryQuery(e.target.value)}
+                placeholder="Search by name, MOP, or product..."
+                className="w-full bg-transparent outline-none placeholder:text-muted-foreground"
+              />
+              {historyQuery && (
+                <button
+                  onClick={() => setHistoryQuery("")}
+                  aria-label="Clear search"
+                  className="rounded-full p-1 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+
+            <p className="mb-3 px-1 text-center text-[11px] text-muted-foreground">
+              Prints older than {HISTORY_RETENTION_DAYS} days are removed automatically.
+            </p>
+
+            {!history.length && (
+              <p className="py-10 text-center text-sm text-muted-foreground">
+                No printed receipts yet.
+              </p>
+            )}
+
+            {filteredHistory.length > historyLimit && (
+              <p className="mb-2 px-1 text-xs text-muted-foreground">
+                Showing latest {historyLimit} of {filteredHistory.length} ·{" "}
+                <button
+                  type="button"
+                  className="font-semibold text-primary underline"
+                  onClick={() => setHistoryLimit((n) => n + 100)}
+                >
+                  Show more
+                </button>
+              </p>
+            )}
+            {groupedHistory.map(([day, entries]) => (
+              <div key={day} className="mb-4">
+                <div className="mb-2 flex items-center justify-between px-1">
+                  <p className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
+                    {day}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {entries.length} receipt{entries.length > 1 ? "s" : ""}
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  {entries.map((entry) => (
+                    <div
+                      key={entry.id}
+                      className="rounded-2xl border border-border bg-card p-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold">
+                            {entry.customerName}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {timeLabel(entry.printedAt)} · MOP: {entry.mop}
+                          </p>
+                        </div>
+                        <button
+                          onClick={() => {
+                            setHistoryOpen(false);
+                            setReceipt({
+                              storeName: "Orenzo Cheese",
+                              customerName: entry.customerName,
+                              mop: entry.mop,
+                              items: entry.items,
+                            });
+                          }}
+                          className="flex shrink-0 items-center gap-1.5 rounded-xl bg-secondary px-3 py-2 text-xs font-bold text-secondary-foreground"
+                        >
+                          <Printer className="h-3.5 w-3.5" />
+                          Reprint
+                        </button>
+                        <button
+                          onClick={() =>
+                            setHistory((h) => h.filter((e) => e.id !== entry.id))
+                          }
+                          aria-label="Delete record"
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-secondary text-muted-foreground"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                      <ul className="mt-2 space-y-0.5 border-t border-border pt-2">
+                        {entry.items.map((item, idx) => (
+                          <li
+                            key={`${item.id}-${idx}`}
+                            className="flex justify-between text-xs text-muted-foreground"
+                          >
+                            <span className="truncate">
+                              {item.qty} × {item.name}
+                            </span>
+                            <span className="tabular-nums">{peso(item.price)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+            {showTotals && (
+              <div className="mb-4 rounded-2xl border border-border bg-card p-4">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
+                    All Printed Items
+                  </p>
+                  <p className="text-xs font-bold text-primary tabular-nums">
+                    {grandTotals.totalQty} item{grandTotals.totalQty === 1 ? "" : "s"} ·{" "}
+                    {grandTotals.receipts} receipt{grandTotals.receipts === 1 ? "" : "s"}
+                  </p>
+                </div>
+                <div className="mt-2 border-t border-dashed border-border pt-2">
+                  {grandTotals.items.length ? (
+                    <ul className="space-y-1">
+                      {grandTotals.items.map(([name, qty]) => (
+                        <li
+                          key={name}
+                          className="flex items-center justify-between text-sm"
+                        >
+                          <span className="min-w-0 truncate pr-2">{name}</span>
+                          <span className="font-bold tabular-nums">× {qty}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">No items yet.</p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {dayTotals.map(([day, items, totalQty]) => (
+              <div
+                key={`totals-${day}`}
+                className="mb-4 rounded-2xl border border-border bg-card p-3"
+              >
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
+                    {day}
+                  </p>
+                  <p className="text-xs font-bold text-primary tabular-nums">
+                    {totalQty} item{totalQty === 1 ? "" : "s"} printed
+                  </p>
+                </div>
+                <ul className="mt-2 space-y-0.5 border-t border-dashed border-border pt-2">
+                  {items.map(([name, qty]) => (
+                    <li
+                      key={name}
+                      className="flex items-center justify-between text-xs"
+                    >
+                      <span className="min-w-0 truncate pr-2">{name}</span>
+                      <span className="font-semibold tabular-nums">× {qty}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {addOpen && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-foreground/40 p-4">
+          <div className="w-full max-w-sm rounded-3xl bg-background p-5">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-base font-bold">Add Product</h2>
+              <button
+                onClick={() => setAddOpen(false)}
+                className="rounded-full bg-secondary p-2 text-secondary-foreground"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-3 text-sm">
+              <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-dashed border-border bg-card px-3 py-2.5">
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (file) setNewImage(await readImageFile(file));
+                  }}
+                />
+                {newImage ? (
+                  <img src={newImage} alt="" className="h-10 w-10 rounded-lg object-cover" />
+                ) : (
+                  <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
+                    <ImagePlus className="h-5 w-5" />
+                  </span>
+                )}
+                <span className="text-muted-foreground">
+                  {newImage ? "Change image" : "Add image (optional)"}
+                </span>
+              </label>
+              <input
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="Product name"
+                className="w-full rounded-lg border border-border bg-card px-3 py-2.5 outline-none placeholder:text-muted-foreground"
+              />
+              <input
+                value={newQuantity}
+                onChange={(e) => setNewQuantity(e.target.value)}
+                inputMode="numeric"
+                pattern="[0-9]*"
+                placeholder="Quantity"
+                className="w-full rounded-lg border border-border bg-card px-3 py-2.5 outline-none placeholder:text-muted-foreground"
+              />
+              <input
+                value={newPrice}
+                onChange={(e) => setNewPrice(e.target.value.replace(/[^0-9.]/g, ""))}
+                inputMode="decimal"
+                placeholder="Price"
+                aria-label="Price"
+                className="w-full rounded-lg border border-border bg-card px-3 py-2.5 outline-none placeholder:text-muted-foreground"
+              />
+              <button
+                onClick={addProduct}
+                disabled={!newName.trim()}
+                className="w-full rounded-2xl bg-primary py-3.5 text-sm font-bold text-primary-foreground disabled:opacity-40"
+              >
+                Save Product
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete product PIN prompt */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-foreground/40 p-4">
+          <div className="w-full max-w-xs rounded-3xl bg-background p-5">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-base font-bold">Delete product?</h2>
+              <button
+                onClick={() => setDeleteTarget(null)}
+                className="rounded-full bg-secondary p-2 text-secondary-foreground"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="mb-3 text-sm text-muted-foreground">
+              Enter the PIN to delete <span className="font-bold text-foreground">{deleteTarget.name}</span>.
+            </p>
+            <input
+              value={pinInput}
+              onChange={(e) => {
+                setPinInput(e.target.value.replace(/\D/g, "").slice(0, 4));
+                setPinError(false);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") confirmDeleteProduct();
+              }}
+              inputMode="numeric"
+              pattern="[0-9]*"
+              type="password"
+              placeholder="PIN"
+              aria-label="PIN"
+              autoFocus
+              className="mb-2 w-full rounded-lg border border-border bg-card px-3 py-2.5 text-center text-lg tracking-[0.5em] outline-none placeholder:tracking-normal placeholder:text-muted-foreground"
+            />
+            {pinError && (
+              <p className="mb-2 text-center text-xs font-bold text-destructive">Wrong PIN. Try again.</p>
+            )}
+            <button
+              onClick={confirmDeleteProduct}
+              disabled={pinInput.length < 4}
+              className="w-full rounded-2xl bg-destructive py-3.5 text-sm font-bold text-destructive-foreground disabled:opacity-40"
+            >
+              Delete Product
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Account sheet */}
+      {accountOpen && (
+        <div
+          className="fixed inset-0 z-40 flex flex-col justify-end bg-foreground/40"
+          onClick={() => setAccountOpen(false)}
+        >
+          <div className="rounded-t-3xl bg-background p-4" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-base font-bold">Account</h2>
+              <button
+                onClick={() => setAccountOpen(false)}
+                className="rounded-full bg-secondary p-2 text-secondary-foreground"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <Link
+              to="/"
+              className="mb-3 flex w-full items-center justify-between rounded-2xl bg-secondary px-4 py-3 text-sm font-bold text-secondary-foreground"
+            >
+              Choose another mode
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+
+            {user ? (
+              <div className="space-y-3">
+                {syncError && (
+                  <p className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                    {syncError}
+                  </p>
+                )}
+                <div className="rounded-2xl border border-border bg-card p-4 text-sm">
+                  <p className="truncate font-semibold">{user.email}</p>
+                  <label className="mt-3 block text-xs font-semibold text-muted-foreground">
+                    Name
+                    <input
+                      value={profileName}
+                      onChange={(e) => setProfileName(e.target.value)}
+                      placeholder="Your name"
+                      className="mt-1.5 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground"
+                    />
+                  </label>
+                  <button
+                    onClick={saveName}
+                    disabled={savingProfile}
+                    className="mt-2 w-full rounded-xl bg-secondary py-2.5 text-xs font-bold text-secondary-foreground disabled:opacity-50"
+                  >
+                    {savingProfile ? "Saving..." : profileSaved ? "Saved ✓" : "Save name"}
+                  </button>
+                </div>
+                <p className="text-center text-xs text-muted-foreground">
+                  Your products and print history are saved to this account.
+                </p>
+                <button
+                  onClick={handleSignOut}
+                  className="w-full rounded-2xl bg-destructive py-3.5 text-sm font-bold text-destructive-foreground"
+                >
+                  Sign out
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  Sign in to keep your products and print history safe on any device. Everything
+                  you added on this phone stays saved here.
+                </p>
+                <Link
+                  to="/auth"
+                  className="flex w-full items-center justify-center rounded-2xl bg-primary py-3.5 text-sm font-bold text-primary-foreground"
+                >
+                  Sign in / Create account
+                </Link>
+              </div>
+            )}
+            <div className="h-2" />
+          </div>
+        </div>
+      )}
+
+      {/* Receipt */}
+      {receipt && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-foreground/40 p-4">
+          <div className="mx-auto mt-6 max-w-sm rounded-3xl bg-background p-4 shadow-card">
+            <div className="mb-4 space-y-3 rounded-2xl border border-border bg-card p-4 print:hidden">
+              <div>
+                <label className="text-xs font-semibold text-muted-foreground">Customer Name</label>
+                <input
+                  value={receipt.customerName === "—" ? "" : receipt.customerName}
+                  onChange={(e) =>
+                    setReceipt((r) => (r ? { ...r, customerName: e.target.value.trim() || "—" } : r))
+                  }
+                  placeholder="Enter customer name"
+                  className="mt-1.5 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-muted-foreground">MOP</label>
+                <input
+                  value={receipt.mop === "—" ? "" : receipt.mop}
+                  onChange={(e) =>
+                    setReceipt((r) => (r ? { ...r, mop: e.target.value.trim() || "—" } : r))
+                  }
+                  placeholder="e.g. TikTok, Shopee, Lazada"
+                  className="mt-1.5 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground"
+                />
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {["TikTok", "Shopee", "Lazada", "Instant"].map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setReceipt((r) => (r ? { ...r, mop: c } : r))}
+                      className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                        receipt.mop === c
+                          ? "border-transparent bg-primary text-primary-foreground"
+                          : "border-border bg-secondary text-secondary-foreground"
+                      }`}
+                    >
+                      {c}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <Receipt data={receipt} />
+            <div className="mt-4 space-y-2 print:hidden">
+              {isBluetoothSupported() ? (
+                <button
+                  onClick={() => printBluetooth(receipt)}
+                  disabled={btStatus === "printing"}
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-primary py-3.5 text-sm font-bold text-primary-foreground disabled:opacity-50"
+                >
+                  <Bluetooth className="h-4 w-4" />
+                  {btStatus === "printing" ? "Printing..." : "Print via Bluetooth"}
+                </button>
+              ) : (
+                <p className="rounded-xl bg-secondary px-3 py-2 text-center text-xs text-muted-foreground">
+                  iOS does not support Bluetooth printing from the browser. Use "Print / Share" below to AirPrint or save the receipt.
+                </p>
+              )}
+              {btError && <p className="text-center text-xs text-destructive">{btError}</p>}
+              <div className="flex gap-2">
+                <button
+                  onClick={() => window.print()}
+                  className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-border bg-card py-3.5 text-sm font-bold"
+                >
+                  <Printer className="h-4 w-4" /> Print / Share
+                </button>
+                <button
+                  onClick={newSale}
+                  className="flex-1 rounded-2xl border border-border bg-card py-3.5 text-sm font-bold"
+                >
+                  New Sale
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
