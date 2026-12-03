@@ -21,6 +21,8 @@ import {
   Package,
   ArrowRight,
   Pencil,
+  Monitor,
+  Smartphone,
 } from "lucide-react";
 import { Receipt, type ReceiptData } from "@/components/pos/Receipt";
 import { printReceiptViaBluetooth, isBluetoothSupported } from "@/lib/bluetooth-printer";
@@ -69,6 +71,21 @@ const SAMPLE_PRODUCT_IDS = new Set(Array.from({ length: 12 }, (_, index) => `p${
 
 const STORAGE_KEY = "orenzo-products";
 const HISTORY_KEY = "orenzo-print-history";
+const VIEW_MODE_KEY = "orenzo-pos-view-mode";
+
+type ViewMode = "mobile" | "desktop";
+
+function loadViewMode(): ViewMode {
+  try {
+    const saved = localStorage.getItem(VIEW_MODE_KEY);
+    if (saved === "mobile" || saved === "desktop") return saved;
+  } catch {
+    // Use the device's natural layout when local preference storage is unavailable.
+  }
+  return typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches
+    ? "desktop"
+    : "mobile";
+}
 
 const PRODUCT_CATEGORIES = [
   "Cheese",
@@ -296,6 +313,15 @@ function Index() {
   const [editShopeePrice, setEditShopeePrice] = useState("");
   const [editLazadaPrice, setEditLazadaPrice] = useState("");
   const [salesPlatform, setSalesPlatform] = useState<SalesPlatform>("base");
+  const [viewMode, setViewMode] = useState<ViewMode>(loadViewMode);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(VIEW_MODE_KEY, viewMode);
+    } catch {
+      // The selected view still works for this session without persistent storage.
+    }
+  }, [viewMode]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
@@ -983,7 +1009,7 @@ function Index() {
   };
 
   return (
-    <div className="min-h-screen bg-background pb-28">
+    <div className={`min-h-screen bg-background pb-28 ${viewMode === "desktop" ? "min-w-[1024px]" : "w-full"}`}>
       <header className="sticky top-0 z-20 bg-brand-gradient px-3 pt-4 pb-4 text-primary-foreground sm:px-4 sm:pt-5">
         <div className="flex flex-col gap-3">
           <div className="flex min-w-0 items-center justify-between gap-2">
@@ -1007,7 +1033,7 @@ function Index() {
             </button>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
+          <div className={viewMode === "desktop" ? "flex flex-wrap items-center justify-end gap-2" : "grid grid-cols-3 gap-2"}>
             {user && (
               <Link
                 to="/orders"
@@ -1075,6 +1101,43 @@ function Index() {
         </div>
       </header>
 
+
+      <div className="flex items-center justify-between gap-3 bg-background px-4 pt-3 pb-1">
+        <div className="min-w-0">
+          <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">View Mode</p>
+          <p className="text-[10px] text-muted-foreground">
+            {viewMode === "desktop" ? "Desktop layout · swipe horizontally on narrow screens" : "Mobile-friendly layout"}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-1 rounded-xl border border-border bg-muted/50 p-1">
+          <button
+            type="button"
+            onClick={() => setViewMode("mobile")}
+            aria-pressed={viewMode === "mobile"}
+            className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
+              viewMode === "mobile"
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Smartphone className="h-4 w-4" />
+            <span>Mobile</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("desktop")}
+            aria-pressed={viewMode === "desktop"}
+            className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
+              viewMode === "desktop"
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Monitor className="h-4 w-4" />
+            <span>Desktop</span>
+          </button>
+        </div>
+      </div>
 
       <div className="flex items-center gap-2 overflow-x-auto bg-background px-4 pt-2 pb-1">
         <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Price list</span>
@@ -1150,7 +1213,7 @@ function Index() {
         </section>
       )}
 
-      <main className="grid grid-cols-2 gap-3 px-4 sm:grid-cols-3 lg:grid-cols-4">
+      <main className={viewMode === "desktop" ? "grid grid-cols-4 gap-3 px-4" : "grid grid-cols-2 gap-3 px-4"}>
         {filtered.map((p) => {
           const inCart = cart.find((i) => i.product.id === p.id)?.qty ?? 0;
           return (
