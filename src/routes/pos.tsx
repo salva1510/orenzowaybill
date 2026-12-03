@@ -805,7 +805,7 @@ function Index() {
             <span className="text-base font-extrabold tabular-nums">{todayItems}</span>
           </button>
           <button
-            onClick={() => setSummaryOpen(true)}
+            onClick={() => setSalesOpen(true)}
             className="flex min-h-[64px] flex-col items-center justify-center rounded-2xl bg-primary-foreground/15 px-2 py-2"
           >
             <span className="text-[11px] opacity-80">Total Sales</span>
