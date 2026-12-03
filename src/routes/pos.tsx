@@ -231,6 +231,30 @@ const readImageFile = (file: File): Promise<string> =>
 
 type CartItem = { product: Product; qty: number };
 
+type SalesPlatform = "base" | "tiktok" | "shopee" | "lazada";
+
+const SALES_PLATFORMS: { id: SalesPlatform; label: string }[] = [
+  { id: "base", label: "Base Price" },
+  { id: "tiktok", label: "TikTok" },
+  { id: "shopee", label: "Shopee" },
+  { id: "lazada", label: "Lazada" },
+];
+
+const parseOptionalPrice = (value: string): number | undefined => {
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  const parsed = Number.parseFloat(trimmed.replace(/[^0-9.]/g, ""));
+  return Number.isFinite(parsed) ? Math.max(0, parsed) : undefined;
+};
+
+function effectiveProductPrice(product: Product, platform: SalesPlatform): number {
+  if (platform === "base") return Math.max(0, Number(product.price) || 0);
+  const channelPrice = product.platformPrices?.[platform];
+  return typeof channelPrice === "number" && Number.isFinite(channelPrice)
+    ? Math.max(0, channelPrice)
+    : Math.max(0, Number(product.price) || 0);
+}
+
 function Index() {
   const [products, setProducts] = useState<Product[]>(loadProducts);
   const [history, setHistory] = useState<HistoryEntry[]>(loadHistory);
@@ -245,6 +269,9 @@ function Index() {
   const [newName, setNewName] = useState("");
   const [newQuantity, setNewQuantity] = useState("");
   const [newPrice, setNewPrice] = useState("");
+  const [newTiktokPrice, setNewTiktokPrice] = useState("");
+  const [newShopeePrice, setNewShopeePrice] = useState("");
+  const [newLazadaPrice, setNewLazadaPrice] = useState("");
   const [newProductCategory, setNewProductCategory] = useState("Cheese");
   const [nameBold, setNameBold] = useState(true);
   const [nameSize, setNameSize] = useState("base");
@@ -264,6 +291,11 @@ function Index() {
   const [nameEditProduct, setNameEditProduct] = useState<Product | null>(null);
   const [nameDraft, setNameDraft] = useState("");
   const [nameCategoryDraft, setNameCategoryDraft] = useState("Cheese");
+  const [editBasePrice, setEditBasePrice] = useState("");
+  const [editTiktokPrice, setEditTiktokPrice] = useState("");
+  const [editShopeePrice, setEditShopeePrice] = useState("");
+  const [editLazadaPrice, setEditLazadaPrice] = useState("");
+  const [salesPlatform, setSalesPlatform] = useState<SalesPlatform>("base");
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
@@ -299,12 +331,20 @@ function Index() {
     if (!newName.trim()) return;
     const qty = Math.max(0, Number.parseInt(newQuantity.replace(/[^0-9]/g, ""), 10) || 0);
     const price = Math.max(0, Number.parseFloat(newPrice.replace(/[^0-9.]/g, "")) || 0);
+    const platformPrices = {
+      tiktok: parseOptionalPrice(newTiktokPrice),
+      shopee: parseOptionalPrice(newShopeePrice),
+      lazada: parseOptionalPrice(newLazadaPrice),
+    };
     setProducts((ps) => [
       ...ps,
       {
         id: newId(),
         name: newName.trim(),
         price,
+        platformPrices: Object.fromEntries(
+          Object.entries(platformPrices).filter(([, value]) => value !== undefined),
+        ) as Product["platformPrices"],
         stock: qty,
         category: newProductCategory,
         nameBold, nameSize, nameHighlight,
@@ -316,6 +356,9 @@ function Index() {
     setNewName("");
     setNewQuantity("");
     setNewPrice("");
+    setNewTiktokPrice("");
+    setNewShopeePrice("");
+    setNewLazadaPrice("");
     setNewProductCategory("Cheese");
     setNameBold(true); setNameSize("base"); setNameHighlight("none");
     setPriceBold(true); setPriceSize("lg"); setPriceHighlight("none");
@@ -354,6 +397,10 @@ function Index() {
     setNameEditProduct(product);
     setNameDraft(product.name);
     setNameCategoryDraft(classifyProductCategory(product));
+    setEditBasePrice(String(product.price ?? 0));
+    setEditTiktokPrice(product.platformPrices?.tiktok === undefined ? "" : String(product.platformPrices.tiktok));
+    setEditShopeePrice(product.platformPrices?.shopee === undefined ? "" : String(product.platformPrices.shopee));
+    setEditLazadaPrice(product.platformPrices?.lazada === undefined ? "" : String(product.platformPrices.lazada));
   };
 
   const saveProductName = () => {
@@ -362,20 +409,29 @@ function Index() {
     if (!nextName) return;
     const productId = nameEditProduct.id;
     const previousCategory = classifyProductCategory(nameEditProduct);
+    const nextBasePrice = Math.max(0, Number.parseFloat(editBasePrice.replace(/[^0-9.]/g, "")) || 0);
+    const nextPlatformPrices = {
+      tiktok: parseOptionalPrice(editTiktokPrice),
+      shopee: parseOptionalPrice(editShopeePrice),
+      lazada: parseOptionalPrice(editLazadaPrice),
+    };
+    const savedPlatformPrices = Object.fromEntries(
+      Object.entries(nextPlatformPrices).filter(([, value]) => value !== undefined),
+    ) as Product["platformPrices"];
+    const updatedProduct = {
+      ...nameEditProduct,
+      name: nextName,
+      category: nameCategoryDraft,
+      price: nextBasePrice,
+      platformPrices: savedPlatformPrices,
+    };
     setProducts((ps) =>
-      ps.map((p) =>
-        p.id === productId
-          ? { ...p, name: nextName, category: nameCategoryDraft }
-          : p,
-      ),
+      ps.map((p) => p.id === productId ? updatedProduct : p),
     );
     setCart((items) =>
       items.map((item) =>
         item.product.id === productId
-          ? {
-              ...item,
-              product: { ...item.product, name: nextName, category: nameCategoryDraft },
-            }
+          ? { ...item, product: { ...item.product, name: nextName, category: nameCategoryDraft } }
           : item,
       ),
     );
@@ -385,6 +441,10 @@ function Index() {
     setNameEditProduct(null);
     setNameDraft("");
     setNameCategoryDraft("Cheese");
+    setEditBasePrice("");
+    setEditTiktokPrice("");
+    setEditShopeePrice("");
+    setEditLazadaPrice("");
   };
 
   const saveProductCategory = () => {
@@ -617,13 +677,15 @@ function Index() {
     );
   };
 
-  const addToCart = (p: Product) =>
+  const addToCart = (p: Product) => {
+    const pricedProduct = { ...p, price: effectiveProductPrice(p, salesPlatform) };
     setCart((c) => {
       const existing = c.find((i) => i.product.id === p.id);
       return existing
         ? c.map((i) => (i.product.id === p.id ? { ...i, qty: i.qty + 1 } : i))
-        : [...c, { product: p, qty: 1 }];
+        : [...c, { product: pricedProduct, qty: 1 }];
     });
+  };
 
   // After totaling, print straight away via Bluetooth where supported.
   const checkout = () => {
@@ -995,6 +1057,27 @@ function Index() {
       </header>
 
 
+      <div className="flex items-center gap-2 overflow-x-auto bg-background px-4 pt-2 pb-1">
+        <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Price list</span>
+        {SALES_PLATFORMS.map((platform) => (
+          <button
+            key={platform.id}
+            type="button"
+            onClick={() => setSalesPlatform(platform.id)}
+            disabled={cart.length > 0 && salesPlatform !== platform.id}
+            aria-pressed={salesPlatform === platform.id}
+            title={cart.length > 0 && salesPlatform !== platform.id ? "Start a new sale before changing the price list" : ""}
+            className={`shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+              salesPlatform === platform.id
+                ? "border-transparent bg-primary text-primary-foreground"
+                : "border-border bg-card text-muted-foreground"
+            }`}
+          >
+            {platform.label}
+          </button>
+        ))}
+      </div>
+
       <nav className="flex gap-2 overflow-x-auto bg-background px-4 py-3">
         {categories.map((c) => (
           <button
@@ -1153,7 +1236,7 @@ function Index() {
                 <span className="truncate">{classifyProductCategory(p)} · Edit</span>
               </span>
               <span className={`mt-1 tracking-tight tabular-nums ${p.priceBold === false ? "font-medium" : "font-extrabold"} ${p.priceSize === "sm" ? "text-sm" : p.priceSize === "base" ? "text-base" : "text-lg"} ${p.priceHighlight === "yellow" ? "rounded bg-yellow-200 px-1 text-yellow-950" : p.priceHighlight === "blue" ? "rounded bg-blue-100 px-1 text-blue-950" : p.priceHighlight === "green" ? "rounded bg-green-100 px-1 text-green-950" : "text-primary"}`}>
-                {peso(p.price)}
+                {peso(effectiveProductPrice(p, salesPlatform))}
               </span>
               <span
                 role="button"
@@ -1776,7 +1859,7 @@ function Index() {
       )}
       {addOpen && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-foreground/40 p-4">
-          <div className="w-full max-w-sm rounded-3xl bg-background p-5">
+          <div className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-3xl bg-background p-5">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-base font-bold">Add Product</h2>
               <button
@@ -1847,14 +1930,24 @@ function Index() {
                   <select aria-label="Price highlight" value={priceHighlight} onChange={e => setPriceHighlight(e.target.value)} className="col-span-2 rounded-lg border border-border bg-background px-2 py-2 text-sm"><option value="none">No highlight</option><option value="yellow">Yellow highlight</option><option value="blue">Blue highlight</option><option value="green">Green highlight</option></select>
                 </div>
               </div>
-              <input
-                value={newPrice}
-                onChange={(e) => setNewPrice(e.target.value.replace(/[^0-9.]/g, ""))}
-                inputMode="decimal"
-                placeholder="Price"
-                aria-label="Price"
-                className="w-full rounded-lg border border-border bg-card px-3 py-2.5 outline-none placeholder:text-muted-foreground"
-              />
+              <div className="rounded-xl border border-border bg-card p-3">
+                <p className="mb-2 text-xs font-extrabold uppercase tracking-wide">Base / Default Price</p>
+                <input
+                  value={newPrice}
+                  onChange={(e) => setNewPrice(e.target.value.replace(/[^0-9.]/g, ""))}
+                  inputMode="decimal"
+                  placeholder="Base price"
+                  aria-label="Base price"
+                  className="mb-3 w-full rounded-lg border border-border bg-background px-3 py-2.5 outline-none placeholder:text-muted-foreground"
+                />
+                <p className="mb-2 text-xs font-extrabold uppercase tracking-wide">Marketplace Prices</p>
+                <div className="grid grid-cols-1 gap-2">
+                  <input value={newTiktokPrice} onChange={(e) => setNewTiktokPrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="TikTok price (optional)" aria-label="TikTok price" className="w-full rounded-lg border border-border bg-background px-3 py-2.5 outline-none placeholder:text-muted-foreground" />
+                  <input value={newShopeePrice} onChange={(e) => setNewShopeePrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="Shopee price (optional)" aria-label="Shopee price" className="w-full rounded-lg border border-border bg-background px-3 py-2.5 outline-none placeholder:text-muted-foreground" />
+                  <input value={newLazadaPrice} onChange={(e) => setNewLazadaPrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="Lazada price (optional)" aria-label="Lazada price" className="w-full rounded-lg border border-border bg-background px-3 py-2.5 outline-none placeholder:text-muted-foreground" />
+                </div>
+                <p className="mt-2 text-[10px] text-muted-foreground">A blank marketplace price uses the Base / Default Price.</p>
+              </div>
               <button
                 onClick={addProduct}
                 disabled={!newName.trim()}
@@ -1869,7 +1962,7 @@ function Index() {
 
       {nameEditProduct && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-4">
-          <div className="w-full max-w-sm rounded-3xl bg-background p-5 shadow-2xl">
+          <div className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-3xl bg-background p-5 shadow-2xl">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="text-base font-bold">Edit Product</h2>
@@ -1909,6 +2002,24 @@ function Index() {
                 <option key={item} value={item}>{item}</option>
               ))}
             </select>
+            <div className="mb-4 rounded-xl border border-border bg-card p-3">
+              <p className="mb-2 text-xs font-extrabold uppercase tracking-wide">Base / Default Price</p>
+              <input
+                value={editBasePrice}
+                onChange={(e) => setEditBasePrice(e.target.value.replace(/[^0-9.]/g, ""))}
+                inputMode="decimal"
+                aria-label="Base price"
+                placeholder="Base price"
+                className="mb-3 w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none"
+              />
+              <p className="mb-2 text-xs font-extrabold uppercase tracking-wide">Marketplace Prices</p>
+              <div className="grid grid-cols-1 gap-2">
+                <input value={editTiktokPrice} onChange={(e) => setEditTiktokPrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" aria-label="TikTok price" placeholder="TikTok price (optional)" className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none" />
+                <input value={editShopeePrice} onChange={(e) => setEditShopeePrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" aria-label="Shopee price" placeholder="Shopee price (optional)" className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none" />
+                <input value={editLazadaPrice} onChange={(e) => setEditLazadaPrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" aria-label="Lazada price" placeholder="Lazada price (optional)" className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none" />
+              </div>
+              <p className="mt-2 text-[10px] text-muted-foreground">A blank marketplace price uses the Base / Default Price.</p>
+            </div>
             <div className="flex gap-2">
               <button
                 onClick={() => {
