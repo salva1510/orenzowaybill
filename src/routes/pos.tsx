@@ -877,7 +877,7 @@ function Index() {
             <button
               key={p.id}
               onClick={() => addToCart(p)}
-              className="relative flex flex-col rounded-2xl border border-border bg-card p-3 text-left shadow-card transition-transform active:scale-[0.97]"
+              className="group relative flex min-w-0 flex-col overflow-hidden rounded-[1.4rem] border border-border/70 bg-gradient-to-b from-card via-card to-secondary/35 p-2.5 text-left shadow-[0_8px_24px_rgba(15,23,42,0.08)] ring-1 ring-white/60 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(15,23,42,0.13)] active:scale-[0.98] sm:p-3"
             >
               <span
                 role="button"
@@ -897,7 +897,7 @@ function Index() {
                     setDeleteTarget(p);
                   }
                 }}
-                className="absolute top-2 left-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-background/90 text-muted-foreground shadow-card"
+                className="absolute left-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-white/70 bg-white/90 text-muted-foreground shadow-lg backdrop-blur-md transition hover:bg-white"
               >
                 <Trash2 className="h-4 w-4" />
               </span>
@@ -907,7 +907,7 @@ function Index() {
                 aria-label={`Edit ${p.name}`}
                 onClick={(e) => { e.stopPropagation(); openEditProduct(p); }}
                 onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); openEditProduct(p); } }}
-                className="absolute top-2 right-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-background/90 text-primary shadow-card"
+                className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-white/70 bg-white/90 text-primary shadow-lg backdrop-blur-md transition hover:bg-white"
               >
                 <Pencil className="h-4 w-4" />
               </span>
@@ -916,9 +916,9 @@ function Index() {
                   {inCart}
                 </span>
               )}
-              <span className="relative mb-2 flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl bg-secondary text-5xl">
+              <span className="relative mb-3 flex aspect-square w-full items-center justify-center overflow-hidden rounded-[1.1rem] bg-gradient-to-br from-secondary via-background to-primary/10 text-5xl ring-1 ring-border/60">
                 {p.image ? (
-                  <img src={p.image} alt={p.name} className="h-full w-full object-cover" />
+                  <img src={p.image} alt={p.name} className="h-full w-full object-contain p-2 transition-transform duration-300 group-hover:scale-[1.04]" />
                 ) : (
                   p.emoji || "🧀"
                 )}
@@ -936,33 +936,29 @@ function Index() {
                       pickProductImage(p.id);
                     }
                   }}
-                  className="absolute right-1 bottom-1 flex h-6 w-6 items-center justify-center rounded-full bg-background/80 text-muted-foreground"
+                  className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full border border-white/70 bg-white/90 text-muted-foreground shadow-md backdrop-blur-md"
                 >
                   <ImagePlus className="h-3.5 w-3.5" />
                 </span>
               </span>
-              <span className={`mt-1 block w-full whitespace-normal break-words [overflow-wrap:anywhere] text-sm leading-snug text-card-foreground sm:text-base ${p.nameBold === false ? "font-medium" : "font-extrabold"} ${p.nameHighlight === "yellow" ? "rounded bg-yellow-200 px-1 text-yellow-950" : p.nameHighlight === "blue" ? "rounded bg-blue-100 px-1 text-blue-950" : p.nameHighlight === "green" ? "rounded bg-green-100 px-1 text-green-950" : ""}`}>
+              <span className={`block min-h-10 w-full whitespace-normal break-words [overflow-wrap:anywhere] px-1 text-[13px] leading-snug text-card-foreground sm:text-sm ${p.nameBold === false ? "font-medium" : "font-extrabold"} ${p.nameHighlight === "yellow" ? "rounded-lg bg-yellow-200 px-2 py-1 text-yellow-950" : p.nameHighlight === "blue" ? "rounded-lg bg-blue-100 px-2 py-1 text-blue-950" : p.nameHighlight === "green" ? "rounded-lg bg-green-100 px-2 py-1 text-green-950" : ""}`}>
                 {p.name}
               </span>
-              <span
-                role="button"
-                tabIndex={0}
-                aria-label={p.favorite ? `Remove ${p.name} from favorites` : `Mark ${p.name} as favorite`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  toggleFavorite(p.id);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.stopPropagation();
-                    toggleFavorite(p.id);
-                  }
-                }}
-                className="absolute right-2 bottom-2 flex h-6 w-6 items-center justify-center rounded-full bg-secondary"
-              >
-                <Star
-                  className={`h-3.5 w-3.5 ${p.favorite ? "fill-primary text-primary" : "text-muted-foreground"}`}
-                />
+              <span className="mt-3 flex items-center justify-between gap-2 border-t border-border/60 px-1 pt-2.5">
+                <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-secondary/80 px-2.5 py-1 text-[10px] font-bold text-muted-foreground">
+                  <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${p.stock > 0 ? "bg-emerald-500" : "bg-rose-500"}`} />
+                  <span className="truncate">{p.stock > 0 ? `Stock ${p.stock}` : "Out of stock"}</span>
+                </span>
+                <span
+                  role="button"
+                  tabIndex={0}
+                  aria-label={p.favorite ? `Remove ${p.name} from favorites` : `Mark ${p.name} as favorite`}
+                  onClick={(e) => { e.stopPropagation(); toggleFavorite(p.id); }}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); toggleFavorite(p.id); } }}
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition ${p.favorite ? "border-amber-300 bg-amber-50" : "border-border bg-background"}`}
+                >
+                  <Star className={`h-4 w-4 ${p.favorite ? "fill-amber-400 text-amber-500" : "text-muted-foreground"}`} />
+                </span>
               </span>
             </button>
           );
