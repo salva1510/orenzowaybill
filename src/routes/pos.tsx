@@ -1817,7 +1817,7 @@ function Index() {
                   {entries.map((entry) => (
                     <div
                       key={entry.id}
-                      className="rounded-2xl border border-border bg-card p-3"
+                      className="rounded-2xl border border-emerald-900/10 bg-white/95 p-3 shadow-[0_5px_16px_rgba(6,78,59,0.06)]"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0 flex-1">
@@ -1838,7 +1838,7 @@ function Index() {
                               items: entry.items,
                             });
                           }}
-                          className="flex shrink-0 items-center gap-1.5 rounded-xl bg-secondary px-3 py-2 text-xs font-bold text-secondary-foreground"
+                          className="flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-950 shadow-sm transition hover:bg-emerald-100"
                         >
                           <Printer className="h-3.5 w-3.5" />
                           Reprint
@@ -1848,7 +1848,7 @@ function Index() {
                             setHistory((h) => h.filter((e) => e.id !== entry.id))
                           }
                           aria-label="Delete record"
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-secondary text-muted-foreground"
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-emerald-900/10 bg-emerald-50 text-emerald-800 transition hover:bg-red-50 hover:text-red-600"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
