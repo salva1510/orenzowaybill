@@ -1615,7 +1615,7 @@ function Index() {
                           >
                             <p className="w-full min-w-0 whitespace-normal break-words [overflow-wrap:anywhere] text-[10px] font-semibold leading-snug text-emerald-950 sm:text-xs">
                               {name}
-                              {isKesoMelt && matchingProduct && <span className="mt-1 block text-[9px] font-bold uppercase tracking-wide text-emerald-700">Tap to add stock</span>}
+                              {isKesoMelt && <span className="mt-1 block text-[9px] font-bold uppercase tracking-wide text-emerald-700">Tap to record sale</span>}
                             </p>
                             <p className="text-2xl font-black tabular-nums text-emerald-950">{qty}</p>
                           </div>
