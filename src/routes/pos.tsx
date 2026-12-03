@@ -1009,7 +1009,7 @@ function Index() {
   };
 
   return (
-    <div className={`min-h-screen bg-background pb-28 ${viewMode === "desktop" ? "min-w-[1024px]" : "w-full"}`}>
+    <div className="min-h-screen w-full min-w-0 max-w-full overflow-x-hidden bg-background pb-28">
       <header className="sticky top-0 z-20 bg-brand-gradient px-3 pt-4 pb-4 text-primary-foreground sm:px-4 sm:pt-5">
         <div className="flex flex-col gap-3">
           <div className="flex min-w-0 items-center justify-between gap-2">
@@ -1106,7 +1106,7 @@ function Index() {
         <div className="min-w-0">
           <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">View Mode</p>
           <p className="text-[10px] text-muted-foreground">
-            {viewMode === "desktop" ? "Desktop layout · swipe horizontally on narrow screens" : "Mobile-friendly layout"}
+            {viewMode === "desktop" ? "Desktop-style compact layout · fits this screen" : "Mobile-friendly layout"}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1 rounded-xl border border-border bg-muted/50 p-1">
@@ -1213,7 +1213,7 @@ function Index() {
         </section>
       )}
 
-      <main className={viewMode === "desktop" ? "grid grid-cols-4 gap-3 px-4" : "grid grid-cols-2 gap-3 px-4"}>
+      <main className={viewMode === "desktop" ? "grid grid-cols-3 gap-2 px-3 sm:grid-cols-4 sm:gap-3 sm:px-4" : "grid grid-cols-2 gap-3 px-4"}>
         {filtered.map((p) => {
           const inCart = cart.find((i) => i.product.id === p.id)?.qty ?? 0;
           return (
