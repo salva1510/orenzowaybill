@@ -1148,7 +1148,7 @@ function Index() {
         </section>
       )}
 
-      <main className="grid grid-cols-2 gap-3.5 px-3 pb-8 pt-2 sm:grid-cols-3 sm:gap-4 sm:px-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+      <main className="grid grid-cols-2 gap-3.5 px-4 pb-8 pt-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
         {filtered.map((p) => {
           const inCart = cart.find((i) => i.product.id === p.id)?.qty ?? 0;
           return (
@@ -1175,7 +1175,7 @@ function Index() {
                     setDeleteTarget(p);
                   }
                 }}
-                className="absolute top-2 left-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-background/90 text-muted-foreground shadow-card"
+                className="absolute left-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-white/70 bg-white/90 text-muted-foreground shadow-lg backdrop-blur-md transition hover:bg-white"
               >
                 <Trash2 className="h-4 w-4" />
               </span>
@@ -1226,7 +1226,7 @@ function Index() {
                       pickProductImage(p.id);
                     }
                   }}
-                  className="absolute right-1 bottom-1 flex h-6 w-6 items-center justify-center rounded-full bg-background/80 text-muted-foreground"
+                  className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full border border-white/70 bg-white/90 text-muted-foreground shadow-md backdrop-blur-md transition hover:bg-white"
                 >
                   <ImagePlus className="h-3.5 w-3.5" />
                 </span>
@@ -1274,25 +1274,29 @@ function Index() {
               >
                 <span className="truncate">{classifyProductCategory(p)} · Edit</span>
               </span>
-              <span
-                role="button"
-                tabIndex={0}
-                aria-label={p.favorite ? `Remove ${p.name} from favorites` : `Mark ${p.name} as favorite`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  toggleFavorite(p.id);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
+              <span className="mt-auto flex w-full items-center justify-between gap-1.5 px-3 pb-3 pt-2">
+                <span className="inline-flex min-w-0 items-center gap-1 rounded-full border border-emerald-200/80 bg-gradient-to-r from-emerald-100 to-teal-50 px-2.5 py-1.5 text-[9px] font-extrabold uppercase tracking-wider text-emerald-950 shadow-sm sm:text-[10px]">
+                  <Plus className="h-3 w-3 shrink-0" />
+                  <span className="truncate">Tap to add</span>
+                </span>
+                <span
+                  role="button"
+                  tabIndex={0}
+                  aria-label={p.favorite ? `Remove ${p.name} from favorites` : `Mark ${p.name} as favorite`}
+                  onClick={(e) => {
                     e.stopPropagation();
                     toggleFavorite(p.id);
-                  }
-                }}
-                className="absolute right-2 bottom-2 flex h-6 w-6 items-center justify-center rounded-full bg-secondary"
-              >
-                <Star
-                  className={`h-3.5 w-3.5 ${p.favorite ? "fill-primary text-primary" : "text-muted-foreground"}`}
-                />
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.stopPropagation();
+                      toggleFavorite(p.id);
+                    }
+                  }}
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition ${p.favorite ? "border-amber-300 bg-gradient-to-br from-amber-100 to-yellow-50 shadow-sm" : "border-emerald-950/10 bg-white"}`}
+                >
+                  <Star className={`h-3.5 w-3.5 ${p.favorite ? "fill-amber-400 text-amber-500" : "text-emerald-900/50"}`} />
+                </span>
               </span>
             </button>
           );
