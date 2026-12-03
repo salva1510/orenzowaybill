@@ -760,7 +760,7 @@ function Index() {
       .map(([day, values]) => ({
         day,
         total: values.total,
-        items: Array.from(values.items.values()).sort((a, b) => a.name.localeCompare(b.name)),
+        items: Array.from(values.items.values()).sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name)),
       }))
       .sort((a, b) => (a.day < b.day ? 1 : -1));
   }, [history]);
