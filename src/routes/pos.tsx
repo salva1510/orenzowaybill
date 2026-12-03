@@ -267,6 +267,8 @@ function Index() {
   const [instantDay, setInstantDay] = useState<string | null>(null);
   const [showTotals, setShowTotals] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [stockAddProduct, setStockAddProduct] = useState<Product | null>(null);
+  const [stockAddQuantity, setStockAddQuantity] = useState("");
   const [newName, setNewName] = useState("");
   const [newQuantity, setNewQuantity] = useState("");
   const [newPrice, setNewPrice] = useState("");
@@ -328,6 +330,21 @@ function Index() {
       .sort((a, b) => a.localeCompare(b));
     return ["All", ...ordered, ...custom];
   }, [products]);
+
+  const confirmStockAdd = () => {
+    if (!stockAddProduct) return;
+    const quantity = Math.floor(Number.parseInt(stockAddQuantity.replace(/[^0-9]/g, ""), 10) || 0);
+    if (quantity <= 0) return;
+    setProducts((current) =>
+      current.map((product) =>
+        product.id === stockAddProduct.id
+          ? { ...product, stock: Math.max(0, Number(product.stock) || 0) + quantity }
+          : product,
+      ),
+    );
+    setStockAddProduct(null);
+    setStockAddQuantity("");
+  };
 
   const addProduct = () => {
     if (!newName.trim()) return;
@@ -1548,17 +1565,28 @@ function Index() {
                       </p>
                     </div>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-                      {day.items.map(([name, qty]) => (
-                        <div
-                          key={name}
-                          className="flex min-h-[100px] min-w-0 flex-col items-center justify-between gap-2 rounded-2xl border border-emerald-900/10 bg-gradient-to-b from-white via-white to-[#f6f7ec] px-2 py-3 text-center shadow-[0_5px_16px_rgba(6,78,59,0.07)] transition hover:-translate-y-0.5 hover:border-amber-300"
-                        >
-                          <p className="w-full min-w-0 whitespace-normal break-words [overflow-wrap:anywhere] text-[10px] font-semibold leading-snug text-emerald-950 sm:text-xs">
-                            {name}
-                          </p>
-                          <p className="text-2xl font-black tabular-nums text-emerald-950">{qty}</p>
-                        </div>
-                      ))}
+                      {day.items.map(([name, qty]) => {
+                        const isKesoMelt = name.trim().toLowerCase().replace(/\\s+/g, " ") === "keso melt 500g";
+                        const matchingProduct = isKesoMelt
+                          ? products.find((product) => product.name.trim().toLowerCase().replace(/\\s+/g, " ") === "keso melt 500g")
+                          : undefined;
+                        return (
+                          <div
+                            key={name}
+                            role={isKesoMelt && matchingProduct ? "button" : undefined}
+                            tabIndex={isKesoMelt && matchingProduct ? 0 : undefined}
+                            onClick={isKesoMelt && matchingProduct ? () => { setStockAddProduct(matchingProduct); setStockAddQuantity(""); } : undefined}
+                            onKeyDown={isKesoMelt && matchingProduct ? (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setStockAddProduct(matchingProduct); setStockAddQuantity(""); } } : undefined}
+                            className={`flex min-h-[100px] min-w-0 flex-col items-center justify-between gap-2 rounded-2xl border border-emerald-900/10 bg-gradient-to-b from-white via-white to-[#f6f7ec] px-2 py-3 text-center shadow-[0_5px_16px_rgba(6,78,59,0.07)] transition hover:-translate-y-0.5 hover:border-amber-300 ${isKesoMelt && matchingProduct ? "cursor-pointer ring-2 ring-amber-300/70" : ""}`}
+                          >
+                            <p className="w-full min-w-0 whitespace-normal break-words [overflow-wrap:anywhere] text-[10px] font-semibold leading-snug text-emerald-950 sm:text-xs">
+                              {name}
+                              {isKesoMelt && matchingProduct && <span className="mt-1 block text-[9px] font-bold uppercase tracking-wide text-emerald-700">Tap to add stock</span>}
+                            </p>
+                            <p className="text-2xl font-black tabular-nums text-emerald-950">{qty}</p>
+                          </div>
+                        );
+                      })}
                     </div>
                   </section>
                 ))}
@@ -1575,6 +1603,28 @@ function Index() {
                 No printed items yet.
               </p>
             )}
+          </div>
+        </div>
+      )}
+
+      {stockAddProduct && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-emerald-950/55 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-3xl border border-amber-300/40 bg-[linear-gradient(180deg,#fffaf0_0%,#f1f7ef_100%)] p-5 shadow-2xl">
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-emerald-700">Inventory Update</p>
+                <h3 className="mt-1 text-lg font-black text-emerald-950">Add Stock</h3>
+                <p className="mt-1 text-sm font-semibold text-emerald-900">{stockAddProduct.name}</p>
+                <p className="mt-1 text-xs text-muted-foreground">Current stock: {Number(stockAddProduct.stock) || 0} · Price: {peso(Number(stockAddProduct.price) || 0)}</p>
+              </div>
+              <button type="button" onClick={() => setStockAddProduct(null)} aria-label="Close" className="rounded-full bg-emerald-100 p-2 text-emerald-950"><X className="h-4 w-4" /></button>
+            </div>
+            <label className="mb-2 block text-xs font-bold text-emerald-900">Quantity to add</label>
+            <input autoFocus inputMode="numeric" pattern="[0-9]*" value={stockAddQuantity} onChange={(event) => setStockAddQuantity(event.target.value.replace(/[^0-9]/g, ""))} placeholder="Enter quantity" className="mb-4 w-full rounded-xl border border-emerald-900/15 bg-white px-4 py-3 text-lg font-bold outline-none focus:border-emerald-600" />
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setStockAddProduct(null)} className="flex-1 rounded-xl bg-secondary py-3 text-sm font-bold text-secondary-foreground">Cancel</button>
+              <button type="button" onClick={confirmStockAdd} disabled={!stockAddQuantity || Number(stockAddQuantity) <= 0} className="flex-1 rounded-xl bg-gradient-to-r from-emerald-800 to-emerald-950 py-3 text-sm font-extrabold text-amber-50 disabled:opacity-40">Add Quantity</button>
+            </div>
           </div>
         </div>
       )}
