@@ -1404,8 +1404,8 @@ function Index() {
           <div className="mx-auto max-w-3xl">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div>
-                <h2 className="text-lg font-bold uppercase sm:text-xl">Total Sales</h2>
-                <p className="mt-0.5 text-xs text-muted-foreground">Daily recorded items and sales totals · last 7 days</p>
+                <h2 className="text-lg font-bold uppercase sm:text-xl">Total Sales Per Day</h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">Separate itemized totals for each day · last 7 days</p>
               </div>
               <button
                 onClick={() => setSalesOpen(false)}
