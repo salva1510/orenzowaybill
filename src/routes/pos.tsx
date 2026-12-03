@@ -335,13 +335,27 @@ function Index() {
     if (!stockAddProduct) return;
     const quantity = Math.floor(Number.parseInt(stockAddQuantity.replace(/[^0-9]/g, ""), 10) || 0);
     if (quantity <= 0) return;
-    setProducts((current) =>
-      current.map((product) =>
-        product.id === stockAddProduct.id
-          ? { ...product, stock: Math.max(0, Number(product.stock) || 0) + quantity }
-          : product,
-      ),
-    );
+    const unitPrice = Math.max(0, Number(stockAddProduct.price) || 0);
+    const salesAmount = unitPrice * quantity;
+    const saleItem = {
+      id: stockAddProduct.id,
+      name: "Keso Melt 500g",
+      price: unitPrice,
+      qty: quantity,
+    };
+    setHistory((entries) => [
+      {
+        id: newId(),
+        printedAt: new Date().toISOString(),
+        customerName: "Manual Sale",
+        mop: "Manual Sale",
+        items: [saleItem],
+        discount: 0,
+        total: salesAmount,
+        salesTotalsRecorded: true,
+      },
+      ...entries,
+    ]);
     setStockAddProduct(null);
     setStockAddQuantity("");
   };
@@ -1632,18 +1646,18 @@ function Index() {
           <div className="w-full max-w-sm rounded-3xl border border-amber-300/40 bg-[linear-gradient(180deg,#fffaf0_0%,#f1f7ef_100%)] p-5 shadow-2xl">
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
-                <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-emerald-700">Inventory Update</p>
-                <h3 className="mt-1 text-lg font-black text-emerald-950">Add Stock</h3>
+                <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-emerald-700">Sales Entry</p>
+                <h3 className="mt-1 text-lg font-black text-emerald-950">Add Keso Melt Sale</h3>
                 <p className="mt-1 text-sm font-semibold text-emerald-900">{stockAddProduct.name}</p>
-                <p className="mt-1 text-xs text-muted-foreground">Current stock: {Number(stockAddProduct.stock) || 0} · Price: {peso(Number(stockAddProduct.price) || 0)}</p>
+                <p className="mt-1 text-xs text-muted-foreground">Unit price: {peso(Number(stockAddProduct.price) || 0)}</p>
               </div>
               <button type="button" onClick={() => setStockAddProduct(null)} aria-label="Close" className="rounded-full bg-emerald-100 p-2 text-emerald-950"><X className="h-4 w-4" /></button>
             </div>
-            <label className="mb-2 block text-xs font-bold text-emerald-900">Quantity to add</label>
-            <input autoFocus inputMode="numeric" pattern="[0-9]*" value={stockAddQuantity} onChange={(event) => setStockAddQuantity(event.target.value.replace(/[^0-9]/g, ""))} placeholder="Enter quantity" className="mb-4 w-full rounded-xl border border-emerald-900/15 bg-white px-4 py-3 text-lg font-bold outline-none focus:border-emerald-600" />
+            <label className="mb-2 block text-xs font-bold text-emerald-900">Quantity sold</label>
+            <input autoFocus inputMode="numeric" pattern="[0-9]*" value={stockAddQuantity} onChange={(event) => setStockAddQuantity(event.target.value.replace(/[^0-9]/g, ""))} placeholder="Enter quantity sold" className="mb-4 w-full rounded-xl border border-emerald-900/15 bg-white px-4 py-3 text-lg font-bold outline-none focus:border-emerald-600" />
             <div className="flex gap-2">
               <button type="button" onClick={() => setStockAddProduct(null)} className="flex-1 rounded-xl bg-secondary py-3 text-sm font-bold text-secondary-foreground">Cancel</button>
-              <button type="button" onClick={confirmStockAdd} disabled={!stockAddQuantity || Number(stockAddQuantity) <= 0} className="flex-1 rounded-xl bg-gradient-to-r from-emerald-800 to-emerald-950 py-3 text-sm font-extrabold text-amber-50 disabled:opacity-40">Add Quantity</button>
+              <button type="button" onClick={confirmStockAdd} disabled={!stockAddQuantity || Number(stockAddQuantity) <= 0} className="flex-1 rounded-xl bg-gradient-to-r from-emerald-800 to-emerald-950 py-3 text-sm font-extrabold text-amber-50 disabled:opacity-40">Record Sale</button>
             </div>
           </div>
         </div>
