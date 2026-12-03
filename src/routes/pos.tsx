@@ -21,7 +21,6 @@ import {
   UserRound,
   Package,
   ArrowRight,
-  Pencil,
 } from "lucide-react";
 import { Receipt, type ReceiptData } from "@/components/pos/Receipt";
 import { printReceiptViaBluetooth, isBluetoothSupported } from "@/lib/bluetooth-printer";
