@@ -1282,10 +1282,13 @@ function Index() {
 
       {/* Daily summary per item modal */}
       {summaryOpen && (
-        <div className="fixed inset-0 z-40 overflow-y-auto bg-background p-4">
-          <div className="mx-auto max-w-lg">
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <h2 className="text-xl font-black tracking-tight text-emerald-950 uppercase">Daily Summary Per Item</h2>
+        <div className="fixed inset-0 z-40 overflow-y-auto bg-[radial-gradient(ellipse_at_top,#fff0c9_0%,#fff8eb_34%,#f1f6ee_100%)] p-4">
+          <div className="mx-auto max-w-5xl pb-8">
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-emerald-700">Orenzo Cheese · Sales Analytics</p>
+                <h2 className="text-xl font-black tracking-tight text-emerald-950 uppercase sm:text-2xl">Daily Summary Per Item</h2>
+              </div>
               <button
                 onClick={() => setSummaryOpen(false)}
                 aria-label="Close"
@@ -1305,16 +1308,17 @@ function Index() {
                         {day.day} — {day.total} total
                       </p>
                     </div>
-                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 2xl:grid-cols-10">
-                      {day.items.map(([name, qty]) => (
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                      {day.items.map(([name, qty], index) => (
                         <div
                           key={name}
-                          className="min-w-0 rounded-2xl border border-emerald-900/10 bg-gradient-to-b from-white via-white to-[#eef7ef] px-2 py-3 text-center shadow-[0_5px_16px_rgba(6,78,59,0.07)] transition hover:-translate-y-0.5 hover:border-amber-300"
+                          className="flex min-h-[68px] min-w-0 items-center gap-3 rounded-2xl border border-emerald-900/10 bg-gradient-to-r from-white via-white to-[#eef7ef] px-4 py-3 shadow-[0_5px_16px_rgba(6,78,59,0.07)] transition hover:-translate-y-0.5 hover:border-amber-300"
                         >
-                          <p className="min-h-[2.7rem] break-words [overflow-wrap:anywhere] text-[10px] font-bold leading-tight text-emerald-950 sm:text-xs">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-xs font-black text-emerald-900">{index + 1}</span>
+                          <p className="min-w-0 flex-1 whitespace-normal break-words text-left text-sm font-bold leading-snug text-emerald-950 sm:text-base">
                             {name}
                           </p>
-                          <p className="mt-2 inline-flex min-w-8 items-center justify-center rounded-full bg-gradient-to-r from-emerald-800 to-emerald-600 px-2.5 py-1 text-base font-black tabular-nums text-amber-50 shadow-sm sm:text-lg">{qty}</p>
+                          <span className="inline-flex min-w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-emerald-800 to-emerald-600 px-3 py-2 text-base font-black tabular-nums text-amber-50 shadow-sm sm:text-lg">{qty}</span>
                         </div>
                       ))}
                     </div>
