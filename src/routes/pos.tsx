@@ -1567,17 +1567,37 @@ function Index() {
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
                       {day.items.map(([name, qty]) => {
                         const isKesoMelt = name.trim().toLowerCase().replace(/[^a-z0-9]/g, "") === "kesomelt500g";
-                        const matchingProduct = isKesoMelt
-                          ? products.find((product) => product.name.trim().toLowerCase().replace(/[^a-z0-9]/g, "") === "kesomelt500g")
-                          : undefined;
+                        const openKesoMeltStock = () => {
+                          const normalizedName = "kesomelt500g";
+                          const existingProduct = products.find((product) => product.name.trim().toLowerCase().replace(/[^a-z0-9]/g, "") === normalizedName);
+                          if (existingProduct) {
+                            setStockAddProduct(existingProduct);
+                          } else {
+                            const recordedPrice = history
+                              .flatMap((entry) => entry.items)
+                              .filter((item) => item.name.trim().toLowerCase().replace(/[^a-z0-9]/g, "") === normalizedName)
+                              .slice(-1)[0]?.price ?? 0;
+                            const createdProduct: Product = {
+                              id: newId(),
+                              name: "Keso Melt 500g",
+                              price: Math.max(0, Number(recordedPrice) || 0),
+                              stock: 0,
+                              category: "Cheese",
+                              emoji: "🧀",
+                            };
+                            setProducts((current) => [...current, createdProduct]);
+                            setStockAddProduct(createdProduct);
+                          }
+                          setStockAddQuantity("");
+                        };
                         return (
                           <div
                             key={name}
-                            role={isKesoMelt && matchingProduct ? "button" : undefined}
-                            tabIndex={isKesoMelt && matchingProduct ? 0 : undefined}
-                            onClick={isKesoMelt && matchingProduct ? () => { setStockAddProduct(matchingProduct); setStockAddQuantity(""); } : undefined}
-                            onKeyDown={isKesoMelt && matchingProduct ? (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setStockAddProduct(matchingProduct); setStockAddQuantity(""); } } : undefined}
-                            className={`flex min-h-[100px] min-w-0 flex-col items-center justify-between gap-2 rounded-2xl border border-emerald-900/10 bg-gradient-to-b from-white via-white to-[#f6f7ec] px-2 py-3 text-center shadow-[0_5px_16px_rgba(6,78,59,0.07)] transition hover:-translate-y-0.5 hover:border-amber-300 ${isKesoMelt && matchingProduct ? "cursor-pointer ring-2 ring-amber-300/70" : ""}`}
+                            role={isKesoMelt ? "button" : undefined}
+                            tabIndex={isKesoMelt ? 0 : undefined}
+                            onClick={isKesoMelt ? openKesoMeltStock : undefined}
+                            onKeyDown={isKesoMelt ? (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openKesoMeltStock(); } } : undefined}
+                            className={`flex min-h-[100px] min-w-0 flex-col items-center justify-between gap-2 rounded-2xl border border-emerald-900/10 bg-gradient-to-b from-white via-white to-[#f6f7ec] px-2 py-3 text-center shadow-[0_5px_16px_rgba(6,78,59,0.07)] transition hover:-translate-y-0.5 hover:border-amber-300 ${isKesoMelt ? "cursor-pointer ring-2 ring-amber-300/70" : ""}`}
                           >
                             <p className="w-full min-w-0 whitespace-normal break-words [overflow-wrap:anywhere] text-[10px] font-semibold leading-snug text-emerald-950 sm:text-xs">
                               {name}
