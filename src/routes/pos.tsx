@@ -716,7 +716,7 @@ function Index() {
         sales: values.sales,
         receipts: values.receipts,
         qty: values.qty,
-        items: Array.from(values.items.values()).sort((a, b) => b.price - a.price || b.total - a.total || a.name.localeCompare(b.name)),
+        items: Array.from(values.items.values()).sort((a, b) => b.total - a.total || b.price - a.price || a.name.localeCompare(b.name)),
       }))
       .sort((a, b) => (a.day < b.day ? 1 : -1));
   }, [history]);
