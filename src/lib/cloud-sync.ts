@@ -9,6 +9,11 @@ export type Product = {
   stock: number;
   favorite?: boolean;
   image?: string | undefined;
+  platformPrices?: {
+    tiktok?: number;
+    shopee?: number;
+    lazada?: number;
+  };
   nameBold?: boolean;
   nameSize?: string;
   nameHighlight?: string;
@@ -202,6 +207,10 @@ export async function syncAll(
     stock: Number(row.stock ?? 0),
     favorite: Boolean(row.favorite),
     image: (row.image as string | null) ?? undefined,
+    platformPrices:
+      row.platform_prices && typeof row.platform_prices === "object"
+        ? (row.platform_prices as Product["platformPrices"])
+        : {},
   }));
 
   const cloudById = new Map(cloudProducts.map((p) => [p.id, p]));
@@ -243,6 +252,7 @@ export async function syncAll(
     emoji: p.emoji,
     favorite: Boolean(p.favorite),
     image: p.image ?? null,
+    platform_prices: p.platformPrices ?? {},
   }));
   for (const part of chunk(productRows, 50)) {
     const { error } = await supabase.from("products").upsert(part as never);
@@ -358,6 +368,7 @@ export async function pushProducts(
     emoji: p.emoji,
     favorite: Boolean(p.favorite),
     image: p.image ?? null,
+    platform_prices: p.platformPrices ?? {},
   }));
   for (const part of chunk(rows, 50)) {
     const { error } = await supabase.from("products").upsert(part as never);
