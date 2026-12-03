@@ -124,8 +124,6 @@ function timeLabel(iso: string): string {
   });
 }
 
-const CATALOG_VERSION = "2026-11-12";
-
 function loadProducts(): Product[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -355,8 +353,10 @@ function Index() {
   const prevProductsRef = useRef<Map<string, string>>(new Map());
   const syncedHistoryIdsRef = useRef<Set<string>>(new Set());
 
-  // First sync after sign-in: push this device's local data up, pull the
-  // account's data down. Device-local records are never discarded.
+  // First sync after sign-in: preserve and upload this device's local
+  // catalog while pulling the account's cloud catalog down. Never skip local
+  // products based on a device-local version flag: a newly signed-in device
+  // may be the only place where legacy products still exist.
   useEffect(() => {
     if (!user || syncingRef.current) return;
     if (lastSyncedUserIdRef.current === user.id) return;
@@ -365,18 +365,7 @@ function Index() {
     readyRef.current = false;
     (async () => {
       try {
-        // One-time catalog reset: the shared catalog was replaced in every
-        // account, so this device's old local products are not re-uploaded.
-        const CATALOG_KEY = "orenzo-catalog-version";
-        const resetCatalog = localStorage.getItem(CATALOG_KEY) !== CATALOG_VERSION;
-        const result = await syncAll(
-          resetCatalog ? [] : productsRef.current,
-          historyRef.current,
-        );
-        if (resetCatalog) {
-          localStorage.setItem(CATALOG_KEY, CATALOG_VERSION);
-          setCart([]);
-        }
+        const result = await syncAll(productsRef.current, historyRef.current);
         if (Object.keys(result.remap).length) {
           setCart((items) =>
             items.map((i) => ({
