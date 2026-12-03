@@ -104,7 +104,7 @@ function classifyProductCategory(product: Product): string {
   if (includesAny(name, ["quickmelt", "quick melt", "melt cheese", "processed cheese", "mozzarella", "burger slice", "cheese slice", "sliced cheese", "easymelt", "easy melt"])) return "Quickmelt & Processed Cheese";
   if (includesAny(name, ["juice", "soft drink", "soda", "coffee", "tea", "boba", "milk tea", "beverage", "drink", "banana milk"])) return "Beverages";
   if (includesAny(name, ["biscuit", "cookie", "chocolate", "toblerone", "cadbury", "pretzel", "cracker", "wafer", "chips", "candy", "snack", "biscoff", "speculoos"])) return "Snacks & Biscuits";
-  if (includesAny(name, ["milk", "cream", "creamer", "butter", "yogurt", "yoghurt", "margarine", "dairy", "whipping cream"])) return "Dairy & Cream";
+  if (includesAny(name, ["milk", "cream", "creamer", "butter", "yogurt", "yoghurt", "margarine", "dairy", "whipping cream", "bear brand"])) return "Dairy & Cream";
   if (includesAny(name, ["cheese", "cheddar", "parmesan", "gouda", "edam", "cheesetub", "cheese tub", "kesomelt", "keso melt", "premium bar", "top chiz"])) return "Cheese";
 
   const existing = product.category?.trim() || "Others";
@@ -336,7 +336,7 @@ function Index() {
 
   const saveProductCategory = () => {
     if (!categoryEditProduct) return;
-    const previousCategory = categoryEditProduct.category;
+    const previousCategory = classifyProductCategory(categoryEditProduct);
     setProducts((ps) =>
       ps.map((p) =>
         p.id === categoryEditProduct.id ? { ...p, category: categoryDraft } : p,
