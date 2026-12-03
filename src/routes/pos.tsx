@@ -91,9 +91,17 @@ const includesAny = (name: string, words: string[]) =>
 
 function classifyProductCategory(product: Product): string {
   const name = product.name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const existing = product.category?.trim() || "Others";
 
   // Explicit product override: Jersey PRINTED belongs in Cheese.
   if (name === "jersey printed" || name === "jersey print") return "Cheese";
+
+  // Respect a selected category once it is one of the current categories.
+  // This allows users to manually reclassify a product without name rules
+  // immediately overriding their selection.
+  if (PRODUCT_CATEGORIES.includes(existing as (typeof PRODUCT_CATEGORIES)[number])) {
+    return existing;
+  }
 
   // Prioritize specific terms before broad terms such as "cheese" or "milk".
   if (includesAny(name, ["bubble wrap", "food tray", "tray", "food container", "takeout", "take away", "packaging", "printed bag", "plastic bag", "paper bag", "cup", "lid", "cling wrap", "aluminum foil", "foil", "sticker label", "thermal paper"])) return "Food Packaging";
@@ -109,7 +117,6 @@ function classifyProductCategory(product: Product): string {
   if (includesAny(name, ["milk", "cream", "creamer", "butter", "yogurt", "yoghurt", "margarine", "dairy", "whipping cream", "bear brand"])) return "Dairy & Cream";
   if (includesAny(name, ["cheese", "cheddar", "parmesan", "gouda", "edam", "cheesetub", "cheese tub", "kesomelt", "keso melt", "premium bar", "top chiz"])) return "Cheese";
 
-  const existing = product.category?.trim() || "Others";
   const legacy: Record<string, string> = {
     Dairy: "Dairy & Cream",
     Snacks: "Snacks & Biscuits",
@@ -256,6 +263,7 @@ function Index() {
   const [categoryDraft, setCategoryDraft] = useState("Others");
   const [nameEditProduct, setNameEditProduct] = useState<Product | null>(null);
   const [nameDraft, setNameDraft] = useState("");
+  const [nameCategoryDraft, setNameCategoryDraft] = useState("Cheese");
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
@@ -345,6 +353,7 @@ function Index() {
   const openNameEditor = (product: Product) => {
     setNameEditProduct(product);
     setNameDraft(product.name);
+    setNameCategoryDraft(classifyProductCategory(product));
   };
 
   const saveProductName = () => {
@@ -352,18 +361,30 @@ function Index() {
     const nextName = nameDraft.trim();
     if (!nextName) return;
     const productId = nameEditProduct.id;
+    const previousCategory = classifyProductCategory(nameEditProduct);
     setProducts((ps) =>
-      ps.map((p) => p.id === productId ? { ...p, name: nextName } : p),
+      ps.map((p) =>
+        p.id === productId
+          ? { ...p, name: nextName, category: nameCategoryDraft }
+          : p,
+      ),
     );
     setCart((items) =>
       items.map((item) =>
         item.product.id === productId
-          ? { ...item, product: { ...item.product, name: nextName } }
+          ? {
+              ...item,
+              product: { ...item.product, name: nextName, category: nameCategoryDraft },
+            }
           : item,
       ),
     );
+    if (category !== "All" && category === previousCategory && nameCategoryDraft !== previousCategory) {
+      setCategory("All");
+    }
     setNameEditProduct(null);
     setNameDraft("");
+    setNameCategoryDraft("Cheese");
   };
 
   const saveProductCategory = () => {
@@ -1858,6 +1879,7 @@ function Index() {
                 onClick={() => {
                   setNameEditProduct(null);
                   setNameDraft("");
+                  setNameCategoryDraft("Cheese");
                 }}
                 className="shrink-0 rounded-full bg-secondary p-2 text-secondary-foreground"
                 aria-label="Close"
@@ -1877,11 +1899,22 @@ function Index() {
               placeholder="Enter product name"
               className="mb-4 w-full rounded-xl border border-border bg-card px-3 py-3 text-sm outline-none"
             />
+            <label className="mb-2 block text-xs font-semibold text-muted-foreground">Product category</label>
+            <select
+              value={nameCategoryDraft}
+              onChange={(e) => setNameCategoryDraft(e.target.value)}
+              className="mb-4 w-full rounded-xl border border-border bg-card px-3 py-3 text-sm outline-none"
+            >
+              {PRODUCT_CATEGORIES.map((item) => (
+                <option key={item} value={item}>{item}</option>
+              ))}
+            </select>
             <div className="flex gap-2">
               <button
                 onClick={() => {
                   setNameEditProduct(null);
                   setNameDraft("");
+                  setNameCategoryDraft("Cheese");
                 }}
                 className="flex-1 rounded-xl bg-secondary py-3 text-sm font-bold text-secondary-foreground"
               >
