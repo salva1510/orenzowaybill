@@ -1872,8 +1872,8 @@ function Index() {
           <div className="w-full max-w-sm rounded-3xl bg-background p-5 shadow-2xl">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <h2 className="text-base font-bold">Edit product name</h2>
-                <p className="mt-1 truncate text-xs text-muted-foreground">Update the product title</p>
+                <h2 className="text-base font-bold">Edit Product</h2>
+                <p className="mt-1 truncate text-xs text-muted-foreground">Update product name and category</p>
               </div>
               <button
                 onClick={() => {
@@ -1925,7 +1925,7 @@ function Index() {
                 disabled={!nameDraft.trim()}
                 className="flex-1 rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground disabled:opacity-40"
               >
-                Save name
+                Save changes
               </button>
             </div>
           </div>
