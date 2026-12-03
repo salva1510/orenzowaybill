@@ -1428,8 +1428,8 @@ function Index() {
 
       {/* Print history modal */}
       {historyOpen && !receipt && (
-        <div className="fixed inset-0 z-40 flex flex-col justify-end bg-foreground/40">
-          <div className="max-h-[88vh] overflow-y-auto rounded-t-3xl bg-background p-4">
+        <div className="fixed inset-0 z-40 flex flex-col justify-end bg-emerald-950/45 backdrop-blur-[2px]">
+          <div className="max-h-[90vh] overflow-y-auto rounded-t-[2rem] border-t-4 border-amber-400 bg-[linear-gradient(180deg,#fffaf0_0%,#f1f7ef_100%)] p-4 shadow-[0_-16px_50px_rgba(2,44,34,0.2)]">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-lg font-black tracking-tight text-emerald-950">Print History</h2>
               <button
