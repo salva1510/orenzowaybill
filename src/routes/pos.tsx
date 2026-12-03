@@ -939,7 +939,7 @@ function Index() {
             <button
               key={p.id}
               onClick={() => addToCart(p)}
-              className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-emerald-950/10 bg-white text-left shadow-[0_5px_18px_rgba(20,55,38,0.08)] transition-all duration-200 hover:-translate-y-1 hover:border-amber-400/70 hover:shadow-[0_12px_26px_rgba(20,55,38,0.14)] active:scale-[0.98]"
+              className="group relative flex min-w-0 flex-col overflow-hidden rounded-[1.25rem] border border-emerald-900/10 bg-gradient-to-b from-white via-white to-[#f0f8f1] text-left shadow-[0_7px_20px_rgba(20,55,38,0.10)] ring-1 ring-white transition-all duration-200 hover:-translate-y-1 hover:border-amber-400/70 hover:shadow-[0_12px_26px_rgba(20,55,38,0.14)] active:scale-[0.98]"
             >
               <span
                 role="button"
@@ -978,9 +978,9 @@ function Index() {
                   {inCart}
                 </span>
               )}
-              <span className="relative flex aspect-[5/4] w-full items-center justify-center overflow-hidden bg-gradient-to-br from-[#f8f2e5] via-[#fffdf7] to-[#e7f0e8] text-4xl sm:text-5xl">
+              <span className="relative flex aspect-[5/4] w-full items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_18%_18%,rgba(255,255,255,0.95),transparent_35%),linear-gradient(135deg,#fce7bd_0%,#f7f2df_42%,#dceee2_100%)] text-4xl sm:text-5xl after:absolute after:inset-x-0 after:bottom-0 after:h-1 after:bg-gradient-to-r after:from-amber-300 after:via-emerald-500 after:to-teal-400">
                 {p.image ? (
-                  <img src={p.image} alt={p.name} className="h-full w-full object-contain p-2.5 transition-transform duration-300 group-hover:scale-[1.07]" />
+                  <img src={p.image} alt={p.name} className="h-full w-full object-contain p-2.5 drop-shadow-[0_7px_7px_rgba(20,40,25,0.12)] transition-transform duration-300 group-hover:scale-[1.07]" />
                 ) : (
                   p.emoji || "🧀"
                 )}
@@ -1003,11 +1003,11 @@ function Index() {
                   <ImagePlus className="h-3.5 w-3.5" />
                 </span>
               </span>
-              <span className={`line-clamp-2 min-h-[2.6rem] w-full whitespace-normal break-words [overflow-wrap:anywhere] px-3 pt-2.5 text-[12px] leading-snug text-emerald-950 sm:text-[13px] ${p.nameBold === false ? "font-medium" : "font-extrabold"} ${p.nameHighlight === "yellow" ? "bg-yellow-100 text-yellow-950" : p.nameHighlight === "blue" ? "bg-blue-50 text-blue-950" : p.nameHighlight === "green" ? "bg-emerald-50 text-emerald-950" : ""}`}>
+              <span className={`line-clamp-2 min-h-[2.6rem] w-full whitespace-normal break-words [overflow-wrap:anywhere] border-t border-emerald-900/5 bg-gradient-to-r from-[#f1f8f1] via-white to-[#fff8e8] px-3 pt-3 text-[12px] leading-snug text-emerald-950 sm:text-[13px] ${p.nameBold === false ? "font-medium" : "font-extrabold"} ${p.nameHighlight === "yellow" ? "bg-yellow-100 text-yellow-950" : p.nameHighlight === "blue" ? "bg-blue-50 text-blue-950" : p.nameHighlight === "green" ? "bg-emerald-50 text-emerald-950" : ""}`}>
                 {p.name}
               </span>
               <span className="mt-auto flex items-center justify-between gap-1.5 px-3 pb-3 pt-2">
-                <span className="inline-flex min-w-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-extrabold uppercase tracking-wider text-emerald-900 sm:text-[10px]">
+                <span className="inline-flex min-w-0 items-center gap-1 rounded-full border border-emerald-200/80 bg-gradient-to-r from-emerald-100 to-teal-50 px-2.5 py-1.5 text-[9px] font-extrabold uppercase tracking-wider text-emerald-950 shadow-sm sm:text-[10px]">
                   <Plus className="h-3 w-3 shrink-0" />
                   <span className="truncate">Tap to add</span>
                 </span>
@@ -1017,7 +1017,7 @@ function Index() {
                   aria-label={p.favorite ? `Remove ${p.name} from favorites` : `Mark ${p.name} as favorite`}
                   onClick={(e) => { e.stopPropagation(); toggleFavorite(p.id); }}
                   onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); toggleFavorite(p.id); } }}
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition ${p.favorite ? "border-amber-300 bg-amber-50" : "border-emerald-950/10 bg-white"}`}
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition ${p.favorite ? "border-amber-300 bg-gradient-to-br from-amber-100 to-yellow-50 shadow-sm" : "border-emerald-950/10 bg-white"}`}
                 >
                   <Star className={`h-3.5 w-3.5 ${p.favorite ? "fill-amber-400 text-amber-500" : "text-emerald-900/50"}`} />
                 </span>
