@@ -739,15 +739,29 @@ function Index() {
   // Instant-only summary per day: entries whose MOP is "Instant".
   // "total" counts only the instant waybills (receipts) printed that day — not the products.
   const instantSummary = useMemo(() => {
-    const counts = new Map<string, number>();
+    const groups = new Map<string, { total: number; items: Map<string, { name: string; qty: number }> }>();
     for (const entry of history) {
       if (entry.mop.trim().toLowerCase() !== "instant") continue;
-      const key = manilaDay(entry.printedAt);
-      if (!key) continue;
-      counts.set(key, (counts.get(key) ?? 0) + 1);
+      const day = manilaDay(entry.printedAt);
+      if (!day) continue;
+      const current = groups.get(day) ?? { total: 0, items: new Map<string, { name: string; qty: number }>() };
+      current.total += 1;
+      for (const item of entry.items) {
+        const name = (item.name || "Unknown").trim().replace(/\s+/g, " ");
+        if (!name) continue;
+        const key = name.toLocaleLowerCase("en");
+        const existing = current.items.get(key);
+        if (existing) existing.qty += itemQty(item.qty);
+        else current.items.set(key, { name, qty: itemQty(item.qty) });
+      }
+      groups.set(day, current);
     }
-    return Array.from(counts.entries())
-      .map(([day, total]) => ({ day, total }))
+    return Array.from(groups.entries())
+      .map(([day, values]) => ({
+        day,
+        total: values.total,
+        items: Array.from(values.items.values()).sort((a, b) => a.name.localeCompare(b.name)),
+      }))
       .sort((a, b) => (a.day < b.day ? 1 : -1));
   }, [history]);
 
@@ -1379,12 +1393,29 @@ function Index() {
                   </button>
                 </div>
 
-                <div className="rounded-2xl border border-border bg-muted/50 px-6 py-12 text-center">
-                  <p className="text-6xl font-bold tabular-nums">{instantCurrent.total}</p>
-                  <p className="mt-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                    instant printed
-                  </p>
+                <div className="mb-4 rounded-2xl bg-brand-gradient px-5 py-6 text-center text-primary-foreground shadow-card">
+                  <p className="text-5xl font-extrabold tabular-nums">{instantCurrent.total}</p>
+                  <p className="mt-2 text-xs font-bold uppercase tracking-wider opacity-80">Instant receipts</p>
+                  <p className="mt-1 text-xs opacity-80">{instantCurrent.items.length} product names · {instantCurrent.items.reduce((sum, item) => sum + item.qty, 0)} total units</p>
                 </div>
+                <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+                  <div className="flex items-center justify-between border-b border-border bg-secondary/50 px-4 py-3">
+                    <h3 className="text-sm font-extrabold text-foreground">Products in Instant</h3>
+                    <span className="text-xs font-semibold text-muted-foreground">{instantCurrent.items.length} products</span>
+                  </div>
+                  {instantCurrent.items.length ? (
+                    <div className="divide-y divide-border">
+                      {instantCurrent.items.map((item) => (
+                        <div key={item.name} className="flex items-center justify-between gap-3 px-4 py-3">
+                          <span className="min-w-0 break-words text-sm font-semibold leading-snug text-foreground">{item.name}</span>
+                          <span className="shrink-0 rounded-full bg-emerald-50 px-3 py-1 text-xs font-extrabold tabular-nums text-emerald-900">×{item.qty}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="px-4 py-8 text-center text-sm text-muted-foreground">No products recorded for this date.</p>
+                  )}
+                </section>
               </>
             ) : (
               <p className="py-10 text-center text-sm text-muted-foreground">
