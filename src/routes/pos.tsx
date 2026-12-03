@@ -1511,7 +1511,17 @@ function Index() {
               <div className="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => { setSummaryOpen(false); setAddOpen(true); }}
+                  onClick={() => {
+                    setSummaryOpen(false);
+                    setNewName("Kesomelt");
+                    setNewProductCategory("Cheese");
+                    setNewQuantity("");
+                    setNewPrice("");
+                    setNewTiktokPrice("");
+                    setNewShopeePrice("");
+                    setNewLazadaPrice("");
+                    setAddOpen(true);
+                  }}
                   className="flex h-11 items-center gap-2 rounded-full bg-gradient-to-r from-emerald-800 to-emerald-950 px-4 text-xs font-extrabold text-amber-50 shadow-md transition hover:brightness-110"
                 >
                   <Plus className="h-4 w-4" />
