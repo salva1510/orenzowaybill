@@ -966,11 +966,7 @@ function Index() {
               <span className={`block min-h-10 w-full whitespace-normal break-words [overflow-wrap:anywhere] px-1 text-[13px] leading-snug text-card-foreground sm:text-sm ${p.nameBold === false ? "font-medium" : "font-extrabold"} ${p.nameHighlight === "yellow" ? "rounded-lg bg-yellow-200 px-2 py-1 text-yellow-950" : p.nameHighlight === "blue" ? "rounded-lg bg-blue-100 px-2 py-1 text-blue-950" : p.nameHighlight === "green" ? "rounded-lg bg-green-100 px-2 py-1 text-green-950" : ""}`}>
                 {p.name}
               </span>
-              <span className="mt-3 flex items-center justify-between gap-2 border-t border-border/60 px-1 pt-2.5">
-                <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-secondary/80 px-2.5 py-1 text-[10px] font-bold text-muted-foreground">
-                  <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${p.stock > 0 ? "bg-emerald-500" : "bg-rose-500"}`} />
-                  <span className="truncate">{p.stock > 0 ? `Stock ${p.stock}` : "Out of stock"}</span>
-                </span>
+              <span className="mt-3 flex items-center justify-end gap-2 border-t border-border/60 px-1 pt-2.5">
                 <span
                   role="button"
                   tabIndex={0}
