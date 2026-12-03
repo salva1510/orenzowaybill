@@ -15,8 +15,10 @@ import {
   Calendar,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Zap,
   ImagePlus,
+  Pencil,
   UserRound,
   Package,
   ArrowRight,
@@ -179,13 +181,26 @@ function Index() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyLimit, setHistoryLimit] = useState(60);
   const [summaryOpen, setSummaryOpen] = useState(false);
+  const [salesOpen, setSalesOpen] = useState(false);
+  const [selectedSalesDay, setSelectedSalesDay] = useState<string | null>(null);
   const [instantOpen, setInstantOpen] = useState(false);
   const [instantDay, setInstantDay] = useState<string | null>(null);
   const [showTotals, setShowTotals] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState<Product | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editCategory, setEditCategory] = useState("Cheese");
+  const [editBasePrice, setEditBasePrice] = useState("");
+  const [editTikTokPrice, setEditTikTokPrice] = useState("");
+  const [editShopeePrice, setEditShopeePrice] = useState("");
+  const [editLazadaPrice, setEditLazadaPrice] = useState("");
+  const [editInstantPrice, setEditInstantPrice] = useState("");
   const [newName, setNewName] = useState("");
   const [newQuantity, setNewQuantity] = useState("");
   const [newPrice, setNewPrice] = useState("");
+  const [newTikTokPrice, setNewTikTokPrice] = useState("");
+  const [newShopeePrice, setNewShopeePrice] = useState("");
+  const [newLazadaPrice, setNewLazadaPrice] = useState("");
   const [newProductCategory, setNewProductCategory] = useState("Cheese");
   const [nameBold, setNameBold] = useState(true);
   const [nameSize, setNameSize] = useState("base");
@@ -237,6 +252,9 @@ function Index() {
         id: newId(),
         name: newName.trim(),
         price,
+        priceTikTok: Number.parseFloat(newTikTokPrice.replace(/[^0-9.]/g, "")) || price,
+        priceShopee: Number.parseFloat(newShopeePrice.replace(/[^0-9.]/g, "")) || price,
+        priceLazada: Number.parseFloat(newLazadaPrice.replace(/[^0-9.]/g, "")) || price,
         stock: qty,
         category: newProductCategory,
         nameBold, nameSize, nameHighlight,
@@ -248,11 +266,42 @@ function Index() {
     setNewName("");
     setNewQuantity("");
     setNewPrice("");
+    setNewTikTokPrice(""); setNewShopeePrice(""); setNewLazadaPrice("");
     setNewProductCategory("Cheese");
     setNameBold(true); setNameSize("base"); setNameHighlight("none");
     setPriceBold(true); setPriceSize("lg"); setPriceHighlight("none");
     setNewImage(null);
     setAddOpen(false);
+  };
+
+  const openEditProduct = (product: Product) => {
+    setEditTarget(product);
+    setEditName(product.name);
+    setEditCategory(product.category || "Others");
+    setEditBasePrice(String(product.price ?? 0));
+    setEditTikTokPrice(product.priceTikTok == null ? "" : String(product.priceTikTok));
+    setEditShopeePrice(product.priceShopee == null ? "" : String(product.priceShopee));
+    setEditLazadaPrice(product.priceLazada == null ? "" : String(product.priceLazada));
+    setEditInstantPrice(product.priceInstant == null ? "" : String(product.priceInstant));
+  };
+
+  const saveProductEdits = () => {
+    if (!editTarget || !editName.trim()) return;
+    const basePrice = Math.max(0, Number.parseFloat(editBasePrice.replace(/[^0-9.]/g, "")) || 0);
+    const parsePlatformPrice = (value: string) => value.trim() === "" ? undefined : Math.max(0, Number.parseFloat(value.replace(/[^0-9.]/g, "")) || 0);
+    const updated = {
+      ...editTarget,
+      name: editName.trim(),
+      category: editCategory,
+      price: basePrice,
+      priceTikTok: parsePlatformPrice(editTikTokPrice),
+      priceShopee: parsePlatformPrice(editShopeePrice),
+      priceLazada: parsePlatformPrice(editLazadaPrice),
+      priceInstant: parsePlatformPrice(editInstantPrice),
+    };
+    setProducts((items) => items.map((item) => item.id === editTarget.id ? updated : item));
+    setCart((items) => items.map((item) => item.product.id === editTarget.id ? { ...item, product: updated } : item));
+    setEditTarget(null);
   };
 
   const removeProduct = (id: string) => {
@@ -602,7 +651,7 @@ function Index() {
 
   // Daily summary per item: one card grid per Manila calendar day, largest qty first.
   const dailySummary = useMemo(() => {
-    const groups = new Map<string, Map<string, number>>();
+    const groups = new Map<string, Map<string, { label: string; qty: number }>>();
     for (const entry of history) {
       const key = manilaDay(entry.printedAt);
       if (!key) continue;
@@ -612,14 +661,19 @@ function Index() {
         groups.set(key, items);
       }
       for (const item of entry.items) {
-        const name = (item.name || "Unknown").trim();
-        if (!name) continue;
-        items.set(name, (items.get(name) ?? 0) + itemQty(item.qty));
+        const label = (item.name || "Unknown").trim().replace(/\s+/g, " ");
+        if (!label) continue;
+        const normalized = label.toLocaleLowerCase("en");
+        const existing = items.get(normalized);
+        if (existing) existing.qty += itemQty(item.qty);
+        else items.set(normalized, { label, qty: itemQty(item.qty) });
       }
     }
     return Array.from(groups.entries())
       .map(([day, items]) => {
-        const list = Array.from(items.entries()).sort((a, b) => b[1] - a[1]);
+        const list = Array.from(items.values())
+          .map(({ label, qty }) => [label, qty] as [string, number])
+          .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
         return {
           day,
           items: list,
@@ -627,6 +681,46 @@ function Index() {
         };
       })
       .filter((d) => d.items.length > 0)
+      .sort((a, b) => (a.day < b.day ? 1 : -1));
+  }, [history]);
+
+  const salesByDay = useMemo(() => {
+    const groups = new Map<string, {
+      sales: number;
+      receipts: number;
+      qty: number;
+      items: Map<string, { name: string; price: number; qty: number; total: number }>;
+    }>();
+    for (const entry of history) {
+      const day = manilaDay(entry.printedAt);
+      if (!day) continue;
+      const current = groups.get(day) ?? {
+        sales: 0, receipts: 0, qty: 0,
+        items: new Map<string, { name: string; price: number; qty: number; total: number }>(),
+      };
+      current.sales += entry.items.reduce((sum, item) => sum + Number(item.price || 0) * itemQty(item.qty), 0);
+      current.receipts += 1;
+      current.qty += entry.items.reduce((sum, item) => sum + itemQty(item.qty), 0);
+      for (const item of entry.items) {
+        const name = (item.name || "Unknown").trim().replace(/\\s+/g, " ");
+        const price = Number(item.price || 0);
+        const key = `${name.toLocaleLowerCase("en")}::${price}`;
+        const line = current.items.get(key) ?? { name, price, qty: 0, total: 0 };
+        const quantity = itemQty(item.qty);
+        line.qty += quantity;
+        line.total += price * quantity;
+        current.items.set(key, line);
+      }
+      groups.set(day, current);
+    }
+    return Array.from(groups.entries())
+      .map(([day, values]) => ({
+        day,
+        sales: values.sales,
+        receipts: values.receipts,
+        qty: values.qty,
+        items: Array.from(values.items.values()).sort((a, b) => b.total - a.total || b.price - a.price || a.name.localeCompare(b.name)),
+      }))
       .sort((a, b) => (a.day < b.day ? 1 : -1));
   }, [history]);
 
@@ -648,15 +742,29 @@ function Index() {
   // Instant-only summary per day: entries whose MOP is "Instant".
   // "total" counts only the instant waybills (receipts) printed that day — not the products.
   const instantSummary = useMemo(() => {
-    const counts = new Map<string, number>();
+    const groups = new Map<string, { total: number; items: Map<string, { name: string; qty: number }> }>();
     for (const entry of history) {
       if (entry.mop.trim().toLowerCase() !== "instant") continue;
-      const key = manilaDay(entry.printedAt);
-      if (!key) continue;
-      counts.set(key, (counts.get(key) ?? 0) + 1);
+      const day = manilaDay(entry.printedAt);
+      if (!day) continue;
+      const current = groups.get(day) ?? { total: 0, items: new Map<string, { name: string; qty: number }>() };
+      current.total += 1;
+      for (const item of entry.items) {
+        const name = (item.name || "Unknown").trim().replace(/\s+/g, " ");
+        if (!name) continue;
+        const key = name.toLocaleLowerCase("en");
+        const existing = current.items.get(key);
+        if (existing) existing.qty += itemQty(item.qty);
+        else current.items.set(key, { name, qty: itemQty(item.qty) });
+      }
+      groups.set(day, current);
     }
-    return Array.from(counts.entries())
-      .map(([day, total]) => ({ day, total }))
+    return Array.from(groups.entries())
+      .map(([day, values]) => ({
+        day,
+        total: values.total,
+        items: Array.from(values.items.values()).sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name)),
+      }))
       .sort((a, b) => (a.day < b.day ? 1 : -1));
   }, [history]);
 
@@ -677,6 +785,15 @@ function Index() {
     );
   }, [history]);
 
+  // Sales represented by the retained print history (last 7 Manila calendar days).
+  const totalSales = useMemo(
+    () => history.reduce(
+      (sum, entry) => sum + entry.items.reduce((itemsTotal, item) => itemsTotal + item.price * itemQty(item.qty), 0),
+      0,
+    ),
+    [history],
+  );
+
   const newSale = () => {
     setReceipt(null);
     setCart([]);
@@ -688,67 +805,72 @@ function Index() {
 
   return (
     <div className="min-h-screen bg-background pb-28">
-      <header className="sticky top-0 z-20 bg-brand-gradient px-4 pt-5 pb-4 text-primary-foreground">
+      <header className="sticky top-0 z-20 border-b border-amber-300/30 bg-brand-gradient px-4 pt-5 pb-4 text-primary-foreground shadow-[0_12px_32px_rgba(8,35,25,0.22)]">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-foreground/20">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-amber-200/30 bg-white/10 text-amber-200 shadow-inner">
             <Store className="h-5 w-5" />
           </div>
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <p className="text-xs opacity-80">New Sale</p>
             <h1 className="text-lg font-bold">Orenzo Cheese</h1>
           </div>
+          <button
+            onClick={() => setAddOpen(true)}
+            className="flex shrink-0 items-center gap-2 rounded-full border border-amber-200/60 bg-gradient-to-b from-amber-200 to-amber-400 px-5 py-3 text-sm font-extrabold text-emerald-950 shadow-[0_5px_18px_rgba(0,0,0,0.18)] transition hover:brightness-105 active:scale-95"
+          >
+            <Plus className="h-5 w-5" />
+            <span>Add Product</span>
+          </button>
+        </div>
+
+        <div className="mt-4 grid grid-cols-3 gap-2">
           {user && (
             <Link
               to="/orders"
-              aria-label="Packing orders"
-              className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-foreground/20"
+              className="flex min-h-[64px] items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.09] px-2 py-3 text-sm font-semibold shadow-inner backdrop-blur-sm"
             >
               <Package className="h-5 w-5" />
+              Orders
             </Link>
           )}
           <button
             onClick={() => setAccountOpen(true)}
-            aria-label={user ? "Account" : "Sign in"}
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-foreground/20"
+            className="flex min-h-[64px] items-center justify-center gap-2 rounded-2xl bg-primary-foreground/15 px-2 py-3 text-sm font-semibold"
           >
             <UserRound className="h-5 w-5" />
+            Account
           </button>
           <button
             onClick={() => setSummaryOpen(true)}
-            className="rounded-xl bg-primary-foreground/15 px-3 py-1.5 text-right"
+            className="flex min-h-[64px] flex-col items-center justify-center rounded-2xl border border-white/10 bg-white/[0.09] px-2 py-2 shadow-inner backdrop-blur-sm"
           >
-            <p className="text-[10px] opacity-80">Total items</p>
-            <p className="text-sm font-bold tabular-nums">{todayItems}</p>
+            <span className="text-[11px] opacity-80">Total Items</span>
+            <span className="text-base font-extrabold tabular-nums">{todayItems}</span>
+          </button>
+          <button
+            onClick={() => setSalesOpen(true)}
+            className="flex min-h-[64px] flex-col items-center justify-center rounded-2xl bg-primary-foreground/15 px-2 py-2"
+          >
+            <span className="text-[11px] opacity-80">Total Sales</span>
+            <span className="text-sm font-extrabold tabular-nums">{peso(totalSales)}</span>
           </button>
           <button
             onClick={() => setInstantOpen(true)}
-            aria-label="Instant prints"
-            className="rounded-xl bg-primary-foreground/15 px-3 py-1.5 text-right"
+            className="flex min-h-[64px] flex-col items-center justify-center rounded-2xl bg-primary-foreground/15 px-2 py-2"
           >
-            <p className="flex items-center justify-end gap-1 text-[10px] opacity-80">
-              <Zap className="h-3 w-3" />
-              Instant
-            </p>
-            <p className="text-sm font-bold tabular-nums">{todayInstant}</p>
+            <span className="flex items-center gap-1 text-[11px] opacity-80"><Zap className="h-3 w-3" /> Instant</span>
+            <span className="text-base font-extrabold tabular-nums">{todayInstant}</span>
           </button>
-
           <button
             onClick={() => setHistoryOpen(true)}
-            aria-label="Print history"
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-foreground/20"
+            className="flex min-h-[64px] items-center justify-center gap-2 rounded-2xl bg-primary-foreground/15 px-2 py-3 text-sm font-semibold"
           >
             <History className="h-5 w-5" />
-          </button>
-          <button
-            onClick={() => setAddOpen(true)}
-            aria-label="Add product"
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-foreground/20"
-          >
-            <Plus className="h-5 w-5" />
+            History
           </button>
         </div>
 
-        <div className="mt-4 flex items-center gap-2 rounded-xl bg-card px-3 py-2.5 text-foreground shadow-card">
+        <div className="mt-4 flex items-center gap-3 rounded-2xl border border-white/15 bg-white px-4 py-3 text-foreground shadow-[0_8px_24px_rgba(0,0,0,0.14)]">
           <Search className="h-4 w-4 text-muted-foreground" />
           <input
             value={query}
@@ -760,15 +882,15 @@ function Index() {
       </header>
 
 
-      <nav className="flex gap-2 overflow-x-auto bg-background px-4 py-3">
+      <nav className="flex gap-2 overflow-x-auto border-b border-border/70 bg-background/95 px-4 py-3.5 shadow-[0_4px_14px_rgba(25,50,35,0.04)]">
         {categories.map((c) => (
           <button
             key={c}
             onClick={() => setCategory(c)}
             className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
               category === c
-                ? "border-transparent bg-primary text-primary-foreground"
-                : "border-border bg-card text-muted-foreground"
+                ? "border-emerald-950 bg-emerald-900 text-amber-100 shadow-md shadow-emerald-950/15"
+                : "border-border bg-white text-foreground/75 hover:border-amber-400 hover:text-emerald-900"
             }`}
           >
             {c}
@@ -778,9 +900,9 @@ function Index() {
 
       {favorites.length > 0 && (
         <section className="px-4 pb-3">
-          <div className="mb-2 flex items-center gap-1.5">
+          <div className="mb-3 flex items-center gap-2">
             <Star className="h-3.5 w-3.5 fill-primary text-primary" />
-            <h2 className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
+            <h2 className="text-[11px] font-extrabold tracking-[0.16em] text-emerald-950 uppercase">
               Favorites
             </h2>
           </div>
@@ -813,14 +935,14 @@ function Index() {
         </section>
       )}
 
-      <main className="grid grid-cols-2 gap-3 px-4 sm:grid-cols-3 lg:grid-cols-4">
+      <main className="grid grid-cols-2 gap-3.5 px-4 pb-8 pt-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
         {filtered.map((p) => {
           const inCart = cart.find((i) => i.product.id === p.id)?.qty ?? 0;
           return (
             <button
               key={p.id}
               onClick={() => addToCart(p)}
-              className="relative flex flex-col rounded-2xl border border-border bg-card p-3 text-left shadow-card transition-transform active:scale-[0.97]"
+              className="group relative flex min-w-0 flex-col overflow-hidden rounded-[1.25rem] border border-emerald-900/10 bg-gradient-to-b from-white via-white to-[#f0f8f1] text-left shadow-[0_7px_20px_rgba(20,55,38,0.10)] ring-1 ring-white transition-all duration-200 hover:-translate-y-1 hover:border-amber-400/70 hover:shadow-[0_12px_26px_rgba(20,55,38,0.14)] active:scale-[0.98]"
             >
               <span
                 role="button"
@@ -840,18 +962,28 @@ function Index() {
                     setDeleteTarget(p);
                   }
                 }}
-                className="absolute top-2 left-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-background/90 text-muted-foreground shadow-card"
+                className="absolute left-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-white/70 bg-white/90 text-muted-foreground shadow-lg backdrop-blur-md transition hover:bg-white"
               >
                 <Trash2 className="h-4 w-4" />
               </span>
+              <span
+                role="button"
+                tabIndex={0}
+                aria-label={`Edit ${p.name}`}
+                onClick={(e) => { e.stopPropagation(); openEditProduct(p); }}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); openEditProduct(p); } }}
+                className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-white/70 bg-white/90 text-primary shadow-lg backdrop-blur-md transition hover:bg-white"
+              >
+                <Pencil className="h-4 w-4" />
+              </span>
               {inCart > 0 && (
-                <span className="absolute top-2 right-2 z-10 flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground tabular-nums">
+                <span className="absolute top-11 right-2 z-10 flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground tabular-nums">
                   {inCart}
                 </span>
               )}
-              <span className="relative mb-2 flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl bg-secondary text-5xl">
+              <span className="relative flex aspect-[5/4] w-full items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_18%_18%,rgba(255,255,255,0.95),transparent_35%),linear-gradient(135deg,#fce7bd_0%,#f7f2df_42%,#dceee2_100%)] text-4xl sm:text-5xl after:absolute after:inset-x-0 after:bottom-0 after:h-1 after:bg-gradient-to-r after:from-amber-300 after:via-emerald-500 after:to-teal-400">
                 {p.image ? (
-                  <img src={p.image} alt={p.name} className="h-full w-full object-cover" />
+                  <img src={p.image} alt={p.name} className="h-full w-full object-contain p-2.5 drop-shadow-[0_7px_7px_rgba(20,40,25,0.12)] transition-transform duration-300 group-hover:scale-[1.07]" />
                 ) : (
                   p.emoji || "🧀"
                 )}
@@ -869,36 +1001,29 @@ function Index() {
                       pickProductImage(p.id);
                     }
                   }}
-                  className="absolute right-1 bottom-1 flex h-6 w-6 items-center justify-center rounded-full bg-background/80 text-muted-foreground"
+                  className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full border border-white/70 bg-white/90 text-muted-foreground shadow-md backdrop-blur-md"
                 >
                   <ImagePlus className="h-3.5 w-3.5" />
                 </span>
               </span>
-              <span className={`line-clamp-2 min-h-10 leading-snug text-card-foreground ${p.nameBold === false ? "font-medium" : "font-extrabold"} ${p.nameSize === "sm" ? "text-sm" : p.nameSize === "lg" ? "text-lg" : "text-base"} ${p.nameHighlight === "yellow" ? "rounded bg-yellow-200 px-1 text-yellow-950" : p.nameHighlight === "blue" ? "rounded bg-blue-100 px-1 text-blue-950" : p.nameHighlight === "green" ? "rounded bg-green-100 px-1 text-green-950" : ""}`}>
+              <span className={`line-clamp-2 min-h-[2.6rem] w-full whitespace-normal break-words [overflow-wrap:anywhere] border-t border-emerald-900/5 bg-gradient-to-r from-[#f1f8f1] via-white to-[#fff8e8] px-3 pt-3 text-[12px] leading-snug text-emerald-950 sm:text-[13px] ${p.nameBold === false ? "font-medium" : "font-extrabold"} ${p.nameHighlight === "yellow" ? "bg-yellow-100 text-yellow-950" : p.nameHighlight === "blue" ? "bg-blue-50 text-blue-950" : p.nameHighlight === "green" ? "bg-emerald-50 text-emerald-950" : ""}`}>
                 {p.name}
               </span>
-              <span className={`mt-1 tracking-tight tabular-nums ${p.priceBold === false ? "font-medium" : "font-extrabold"} ${p.priceSize === "sm" ? "text-sm" : p.priceSize === "base" ? "text-base" : "text-lg"} ${p.priceHighlight === "yellow" ? "rounded bg-yellow-200 px-1 text-yellow-950" : p.priceHighlight === "blue" ? "rounded bg-blue-100 px-1 text-blue-950" : p.priceHighlight === "green" ? "rounded bg-green-100 px-1 text-green-950" : "text-primary"}`}>
-                {peso(p.price)}
-              </span>
-              <span
-                role="button"
-                tabIndex={0}
-                aria-label={p.favorite ? `Remove ${p.name} from favorites` : `Mark ${p.name} as favorite`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  toggleFavorite(p.id);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.stopPropagation();
-                    toggleFavorite(p.id);
-                  }
-                }}
-                className="absolute right-2 bottom-2 flex h-6 w-6 items-center justify-center rounded-full bg-secondary"
-              >
-                <Star
-                  className={`h-3.5 w-3.5 ${p.favorite ? "fill-primary text-primary" : "text-muted-foreground"}`}
-                />
+              <span className="mt-auto flex items-center justify-between gap-1.5 px-3 pb-3 pt-2">
+                <span className="inline-flex min-w-0 items-center gap-1 rounded-full border border-emerald-200/80 bg-gradient-to-r from-emerald-100 to-teal-50 px-2.5 py-1.5 text-[9px] font-extrabold uppercase tracking-wider text-emerald-950 shadow-sm sm:text-[10px]">
+                  <Plus className="h-3 w-3 shrink-0" />
+                  <span className="truncate">Tap to add</span>
+                </span>
+                <span
+                  role="button"
+                  tabIndex={0}
+                  aria-label={p.favorite ? `Remove ${p.name} from favorites` : `Mark ${p.name} as favorite`}
+                  onClick={(e) => { e.stopPropagation(); toggleFavorite(p.id); }}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); toggleFavorite(p.id); } }}
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition ${p.favorite ? "border-amber-300 bg-gradient-to-br from-amber-100 to-yellow-50 shadow-sm" : "border-emerald-950/10 bg-white"}`}
+                >
+                  <Star className={`h-3.5 w-3.5 ${p.favorite ? "fill-amber-400 text-amber-500" : "text-emerald-900/50"}`} />
+                </span>
               </span>
             </button>
           );
@@ -934,8 +1059,8 @@ function Index() {
 
       {/* Cart sheet */}
       {cartOpen && !receipt && (
-        <div className="fixed inset-0 z-40 flex flex-col justify-end bg-foreground/40">
-          <div className="max-h-[88vh] overflow-y-auto rounded-t-3xl bg-background p-4">
+        <div className="fixed inset-0 z-40 flex flex-col justify-end bg-emerald-950/45 backdrop-blur-[2px]">
+          <div className="max-h-[90vh] overflow-y-auto rounded-t-[2rem] border-t-4 border-amber-400 bg-[linear-gradient(180deg,#fffaf0_0%,#f1f7ef_100%)] p-4 shadow-[0_-16px_50px_rgba(2,44,34,0.2)]">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-base font-bold">Current Order</h2>
               <button
@@ -1087,12 +1212,86 @@ function Index() {
         </div>
       )}
 
+      {/* Total sales breakdown modal */}
+      {salesOpen && (
+        <div className="fixed inset-0 z-40 overflow-y-auto overscroll-contain bg-[radial-gradient(ellipse_at_top,#fff0c9_0%,#fff8eb_34%,#f1f6ee_100%)] p-4">
+          <div className="mx-auto max-w-3xl pb-10">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-black tracking-tight text-emerald-950">Total Sales</h2>
+                <p className="text-xs text-muted-foreground">Printed receipts · last {HISTORY_RETENTION_DAYS} days</p>
+              </div>
+              <button onClick={() => setSalesOpen(false)} aria-label="Close" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-destructive text-destructive-foreground">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="mb-5 overflow-hidden rounded-[1.6rem] border border-amber-300/30 bg-[linear-gradient(120deg,#064e3b_0%,#065f46_55%,#022c22_100%)] p-6 text-white shadow-[0_16px_38px_rgba(6,78,59,0.2)]">
+              <p className="text-xs font-semibold uppercase tracking-wider opacity-80">Recorded sales total</p>
+              <p className="mt-1 text-3xl font-extrabold tabular-nums">{peso(totalSales)}</p>
+              <p className="mt-2 text-xs opacity-80">{history.length} receipts · {history.reduce((sum, e) => sum + e.items.reduce((s, item) => s + itemQty(item.qty), 0), 0)} items</p>
+            </div>
+            {salesByDay.length ? (
+              <div className="space-y-3">
+                {salesByDay.map((day) => (
+                  <section key={day.day} className="overflow-hidden rounded-[1.35rem] border border-emerald-900/10 bg-white/95 shadow-[0_8px_24px_rgba(6,78,59,0.07)]">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSalesDay((current) => current === day.day ? null : day.day)}
+                      aria-expanded={selectedSalesDay === day.day}
+                      className="flex w-full items-center justify-between gap-3 border-l-4 border-amber-400 bg-gradient-to-r from-[#f0f8ef] via-white to-[#fff8e9] p-4 text-left transition hover:from-emerald-50 hover:to-amber-50"
+                    >
+                      <span className="min-w-0">
+                        <span className="block text-sm font-bold">{day.day}</span>
+                        <span className="mt-1 block text-xs text-muted-foreground">{day.receipts} receipts · {day.qty} items · {day.items.length} product/price lines</span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2">
+                        <span className="text-lg font-extrabold tabular-nums text-primary">{peso(day.sales)}</span>
+                        <ChevronDown className={`h-4 w-4 transition-transform ${selectedSalesDay === day.day ? "rotate-180" : ""}`} />
+                      </span>
+                    </button>
+                    {selectedSalesDay === day.day && (
+                      <div className="border-t border-emerald-900/10 bg-gradient-to-b from-[#f3f8f0] to-[#fffaf0] p-4">
+                        <div className="mb-2 grid grid-cols-[minmax(0,1fr)_auto_auto] gap-2 px-2 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                          <span>Product</span><span className="text-right">Qty</span><span className="text-right">Amount</span>
+                        </div>
+                        <div className="space-y-1.5">
+                          {day.items.map((item, index) => (
+                            <div key={`${item.name}-${item.price}-${index}`} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 rounded-xl border border-emerald-900/5 bg-white px-3 py-3 shadow-[0_3px_10px_rgba(6,78,59,0.04)]">
+                              <span className="min-w-0">
+                                <span className="block break-words text-xs font-semibold leading-snug text-foreground">{item.name}</span>
+                                <span className="mt-0.5 block text-[10px] text-muted-foreground">{peso(item.price)} each</span>
+                              </span>
+                              <span className="text-xs font-bold tabular-nums text-foreground">×{item.qty}</span>
+                              <span className="text-right text-xs font-extrabold tabular-nums text-primary">{peso(item.total)}</span>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
+                          <span className="text-xs font-bold text-muted-foreground">Daily total</span>
+                          <span className="text-base font-extrabold tabular-nums text-primary">{peso(day.sales)}</span>
+                        </div>
+                      </div>
+                    )}
+                  </section>
+                ))}
+              </div>
+            ) : (
+              <p className="py-10 text-center text-sm text-muted-foreground">No sales records yet.</p>
+            )}
+            <p className="mt-4 text-[11px] leading-relaxed text-muted-foreground">Based on saved print history. The app retains the last {HISTORY_RETENTION_DAYS} days of receipts, so this is not an all-time sales report.</p>
+          </div>
+        </div>
+      )}
+
       {/* Daily summary per item modal */}
       {summaryOpen && (
-        <div className="fixed inset-0 z-40 overflow-y-auto bg-background p-4">
-          <div className="mx-auto max-w-lg">
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <h2 className="text-xl font-bold uppercase">Daily Summary Per Item</h2>
+        <div className="fixed inset-0 z-40 overflow-y-auto bg-[radial-gradient(ellipse_at_top,#fff0c9_0%,#fff8eb_34%,#f1f6ee_100%)] p-4">
+          <div className="mx-auto max-w-5xl pb-8">
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-emerald-700">Orenzo Cheese · Sales Analytics</p>
+                <h2 className="text-xl font-black tracking-tight text-emerald-950 uppercase sm:text-2xl">Daily Summary Per Item</h2>
+              </div>
               <button
                 onClick={() => setSummaryOpen(false)}
                 aria-label="Close"
@@ -1106,22 +1305,23 @@ function Index() {
               <>
                 {dailySummary.map((day) => (
                   <section key={day.day} className="mb-5">
-                    <div className="sticky top-0 z-10 mb-2 flex items-center gap-2 rounded-lg bg-foreground px-3 py-2 text-background">
+                    <div className="sticky top-0 z-10 mb-3 flex items-center gap-2 rounded-xl border border-amber-300/20 bg-[linear-gradient(110deg,#064e3b,#022c22)] px-4 py-3 text-white shadow-lg">
                       <Calendar className="h-4 w-4 shrink-0 text-destructive" />
                       <p className="truncate text-sm font-bold">
                         {day.day} — {day.total} total
                       </p>
                     </div>
-                    <div className="grid grid-cols-5 gap-2">
-                      {day.items.map(([name, qty]) => (
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                      {day.items.map(([name, qty], index) => (
                         <div
                           key={name}
-                          className="rounded-lg border border-border bg-muted/50 px-1.5 py-3 text-center"
+                          className="flex min-h-[68px] min-w-0 items-center gap-3 rounded-2xl border border-emerald-900/10 bg-gradient-to-r from-white via-white to-[#eef7ef] px-4 py-3 shadow-[0_5px_16px_rgba(6,78,59,0.07)] transition hover:-translate-y-0.5 hover:border-amber-300"
                         >
-                          <p className="line-clamp-2 min-h-[2rem] break-words text-[11px] leading-tight">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-xs font-black text-emerald-900">{index + 1}</span>
+                          <p className="min-w-0 flex-1 whitespace-normal break-words text-left text-sm font-bold leading-snug text-emerald-950 sm:text-base">
                             {name}
                           </p>
-                          <p className="mt-1.5 text-lg font-extrabold tabular-nums">{qty}</p>
+                          <span className="inline-flex min-w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-emerald-800 to-emerald-600 px-3 py-2 text-base font-black tabular-nums text-amber-50 shadow-sm sm:text-lg">{qty}</span>
                         </div>
                       ))}
                     </div>
@@ -1149,7 +1349,7 @@ function Index() {
         <div className="fixed inset-0 z-40 overflow-y-auto bg-background p-4">
           <div className="mx-auto max-w-lg">
             <div className="mb-4 flex items-center justify-between gap-3">
-              <h2 className="flex items-center gap-2 text-xl font-bold uppercase">
+              <h2 className="flex items-center gap-2 text-xl font-black tracking-tight text-emerald-950 uppercase">
                 <Zap className="h-5 w-5 text-primary" />
                 Instant
               </h2>
@@ -1164,7 +1364,7 @@ function Index() {
 
             {instantCurrent ? (
               <>
-                <div className="mb-4 flex items-center justify-between gap-1 rounded-xl bg-foreground px-3 py-3 text-background">
+                <div className="mb-5 flex items-center justify-between gap-1 rounded-2xl border border-amber-300/20 bg-[linear-gradient(110deg,#064e3b,#022c22)] px-4 py-3 text-white shadow-lg">
                   <button
                     onClick={() =>
                       setInstantDay(
@@ -1200,12 +1400,29 @@ function Index() {
                   </button>
                 </div>
 
-                <div className="rounded-2xl border border-border bg-muted/50 px-6 py-12 text-center">
-                  <p className="text-6xl font-bold tabular-nums">{instantCurrent.total}</p>
-                  <p className="mt-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                    instant printed
-                  </p>
+                <div className="mb-5 rounded-[1.6rem] border border-amber-300/30 bg-[linear-gradient(120deg,#064e3b_0%,#065f46_55%,#022c22_100%)] px-5 py-7 text-center text-white shadow-[0_16px_38px_rgba(6,78,59,0.2)]">
+                  <p className="text-5xl font-extrabold tabular-nums">{instantCurrent.total}</p>
+                  <p className="mt-2 text-xs font-bold uppercase tracking-wider opacity-80">Instant receipts</p>
+                  <p className="mt-1 text-xs opacity-80">{instantCurrent.items.length} product names · {instantCurrent.items.reduce((sum, item) => sum + item.qty, 0)} total units</p>
                 </div>
+                <section className="overflow-hidden rounded-[1.4rem] border border-emerald-900/10 bg-white/95 shadow-[0_8px_24px_rgba(6,78,59,0.07)]">
+                  <div className="flex items-center justify-between border-b border-emerald-900/10 bg-gradient-to-r from-[#e7f3e7] via-white to-[#fff4d9] px-4 py-3.5">
+                    <h3 className="text-sm font-extrabold text-foreground">Products in Instant</h3>
+                    <span className="text-xs font-semibold text-muted-foreground">{instantCurrent.items.length} products</span>
+                  </div>
+                  {instantCurrent.items.length ? (
+                    <div className="divide-y divide-emerald-900/10">
+                      {instantCurrent.items.map((item) => (
+                        <div key={item.name} className="flex items-center justify-between gap-3 px-4 py-3 transition hover:bg-emerald-50/70">
+                          <span className="min-w-0 break-words text-sm font-semibold leading-snug text-foreground">{item.name}</span>
+                          <span className="shrink-0 rounded-full border border-emerald-200 bg-gradient-to-r from-emerald-100 to-amber-50 px-3 py-1.5 text-xs font-black tabular-nums text-emerald-950 shadow-sm">×{item.qty}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="px-4 py-8 text-center text-sm text-muted-foreground">No products recorded for this date.</p>
+                  )}
+                </section>
               </>
             ) : (
               <p className="py-10 text-center text-sm text-muted-foreground">
@@ -1218,10 +1435,10 @@ function Index() {
 
       {/* Print history modal */}
       {historyOpen && !receipt && (
-        <div className="fixed inset-0 z-40 flex flex-col justify-end bg-foreground/40">
-          <div className="max-h-[88vh] overflow-y-auto rounded-t-3xl bg-background p-4">
+        <div className="fixed inset-0 z-40 flex flex-col justify-end bg-emerald-950/45 backdrop-blur-[2px]">
+          <div className="max-h-[90vh] overflow-y-auto rounded-t-[2rem] border-t-4 border-amber-400 bg-[linear-gradient(180deg,#fffaf0_0%,#f1f7ef_100%)] p-4 shadow-[0_-16px_50px_rgba(2,44,34,0.2)]">
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-base font-bold">Print History</h2>
+              <h2 className="text-lg font-black tracking-tight text-emerald-950">Print History</h2>
               <button
                 onClick={() => setShowTotals((s) => !s)}
                 aria-pressed={showTotals}
@@ -1297,7 +1514,7 @@ function Index() {
                   {entries.map((entry) => (
                     <div
                       key={entry.id}
-                      className="rounded-2xl border border-border bg-card p-3"
+                      className="rounded-2xl border border-emerald-900/10 bg-white/95 p-3 shadow-[0_5px_16px_rgba(6,78,59,0.06)]"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0 flex-1">
@@ -1412,8 +1629,8 @@ function Index() {
         </div>
       )}
       {addOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-foreground/40 p-4">
-          <div className="w-full max-w-sm rounded-3xl bg-background p-5">
+        <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto overscroll-contain bg-foreground/40 p-3 pt-[max(12px,env(safe-area-inset-top))] pb-[max(12px,env(safe-area-inset-bottom))]">
+          <div className="my-auto max-h-[calc(100dvh-24px)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-3xl bg-background p-5 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-base font-bold">Add Product</h2>
               <button
@@ -1492,6 +1709,21 @@ function Index() {
                 aria-label="Price"
                 className="w-full rounded-lg border border-border bg-card px-3 py-2.5 outline-none placeholder:text-muted-foreground"
               />
+              <div className="rounded-xl border border-border bg-card p-3">
+                <p className="mb-2 text-xs font-extrabold uppercase tracking-wide text-foreground">Platform prices</p>
+                <p className="mb-3 text-xs text-muted-foreground">Set a separate selling price for each platform. Leave blank to use the base price.</p>
+                <div className="grid grid-cols-1 gap-2">
+                  <label className="text-xs font-semibold text-foreground">TikTok Shop
+                    <input value={newTikTokPrice} onChange={(e) => setNewTikTokPrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="TikTok price (₱)" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none placeholder:text-muted-foreground" />
+                  </label>
+                  <label className="text-xs font-semibold text-foreground">Shopee
+                    <input value={newShopeePrice} onChange={(e) => setNewShopeePrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="Shopee price (₱)" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none placeholder:text-muted-foreground" />
+                  </label>
+                  <label className="text-xs font-semibold text-foreground">Lazada
+                    <input value={newLazadaPrice} onChange={(e) => setNewLazadaPrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="Lazada price (₱)" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none placeholder:text-muted-foreground" />
+                  </label>
+                </div>
+              </div>
               <button
                 onClick={addProduct}
                 disabled={!newName.trim()}
@@ -1499,6 +1731,49 @@ function Index() {
               >
                 Save Product
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {editTarget && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-foreground/40 p-3 pt-[max(12px,env(safe-area-inset-top))] pb-[max(12px,env(safe-area-inset-bottom))]">
+          <div className="my-auto w-full max-w-sm rounded-3xl bg-background p-5 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-base font-bold">Edit Product</h2>
+              <button onClick={() => setEditTarget(null)} className="rounded-full bg-secondary p-2 text-secondary-foreground" aria-label="Close"><X className="h-4 w-4" /></button>
+            </div>
+            <div className="space-y-3 text-sm">
+              <label className="block text-xs font-semibold text-muted-foreground">Product name
+                <input value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="Product name" className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-3 text-sm text-foreground outline-none" />
+              </label>
+              <label className="block text-xs font-semibold text-muted-foreground">Category
+                <select value={editCategory} onChange={(e) => setEditCategory(e.target.value)} className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-3 text-sm text-foreground outline-none">
+                  {["Cheese", "Dairy", "Grocery", "Snacks", "Baking Supplies", "Packaging", "Store Supplies", "Frozen", "Others"].map((item) => <option key={item} value={item}>{item}</option>)}
+                </select>
+              </label>
+              <div className="rounded-xl border border-border bg-card p-3">
+                <p className="mb-3 text-xs font-extrabold uppercase tracking-wide text-foreground">Product prices</p>
+                <div className="space-y-3">
+                  <label className="block text-xs font-semibold text-muted-foreground">Base Price
+                    <input value={editBasePrice} onChange={(e) => setEditBasePrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="Base price (₱)" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-3 text-sm text-foreground outline-none" />
+                  </label>
+                  <label className="block text-xs font-semibold text-muted-foreground">TikTok Shop Price
+                    <input value={editTikTokPrice} onChange={(e) => setEditTikTokPrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="TikTok price (₱)" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-3 text-sm text-foreground outline-none" />
+                  </label>
+                  <label className="block text-xs font-semibold text-muted-foreground">Shopee Price
+                    <input value={editShopeePrice} onChange={(e) => setEditShopeePrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="Shopee price (₱)" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-3 text-sm text-foreground outline-none" />
+                  </label>
+                  <label className="block text-xs font-semibold text-muted-foreground">Instant Price
+                    <input value={editInstantPrice} onChange={(e) => setEditInstantPrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="Instant price (₱)" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-3 text-sm text-foreground outline-none" />
+                  </label>
+                  <label className="block text-xs font-semibold text-muted-foreground">Lazada Price
+                    <input value={editLazadaPrice} onChange={(e) => setEditLazadaPrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="Lazada price (₱)" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-3 text-sm text-foreground outline-none" />
+                  </label>
+                </div>
+                <p className="mt-2 text-[11px] text-muted-foreground">Leave a platform price blank to use the Base Price.</p>
+              </div>
+              <button onClick={saveProductEdits} disabled={!editName.trim()} className="w-full rounded-2xl bg-primary py-3.5 text-sm font-bold text-primary-foreground disabled:opacity-40">Save Changes</button>
             </div>
           </div>
         </div>

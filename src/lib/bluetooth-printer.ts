@@ -18,8 +18,9 @@ type BtDevice = {
   name?: string;
 };
 
-let device: BtDevice | null = null;
+let device: any = null;
 let characteristic: any = null;
+let connecting: Promise<string> | null = null;
 
 export function isBluetoothSupported() {
   return typeof navigator !== "undefined" && "bluetooth" in navigator;
@@ -29,31 +30,62 @@ export function connectedPrinterName() {
   return device?.gatt?.connected ? (device.name ?? "Printer") : null;
 }
 
-export async function connectPrinter() {
-  if (!isBluetoothSupported()) {
-    throw new Error(
-      "Bluetooth printing is not supported on iOS/Safari. Use 'Other printer' for AirPrint or share the receipt.",
-    );
-  }
-  const nav = navigator as any;
-  device = await nav.bluetooth.requestDevice({
-    acceptAllDevices: true,
-    optionalServices: SERVICES,
+function watchDisconnect(target: any) {
+  target?.addEventListener?.("gattserverdisconnected", () => {
+    characteristic = null;
   });
-  const server = await device!.gatt!.connect();
+}
+
+async function discoverWritable(server: any) {
+  characteristic = null;
   const services = await server.getPrimaryServices();
   for (const service of services) {
     const chars = await service.getCharacteristics();
     const writable = chars.find(
-      (c: any) => c.properties.write || c.properties.writeWithoutResponse,
+      (item: any) => item.properties.write || item.properties.writeWithoutResponse,
     );
     if (writable) {
       characteristic = writable;
       break;
     }
   }
-  if (!characteristic) throw new Error("No printer service found on this device.");
-  return device!.name ?? "Printer";
+  if (!characteristic) throw new Error("Connected, but no writable printer service was found. Check that this is the correct thermal printer.");
+}
+
+async function connectExisting() {
+  if (!device?.gatt) throw new Error("No saved printer. Tap Print via Bluetooth and select your printer.");
+  if (!device.gatt.connected) {
+    const server = await device.gatt.connect();
+    await discoverWritable(server);
+  } else if (!characteristic) {
+    await discoverWritable(device.gatt);
+  }
+  return device.name ?? "Printer";
+}
+
+export async function connectPrinter() {
+  if (!isBluetoothSupported()) {
+    throw new Error(
+      "Bluetooth printing is not supported on this browser. Use Print / Share or a supported desktop browser.",
+    );
+  }
+  if (connecting) return connecting;
+  connecting = (async () => {
+    const nav = navigator as any;
+    if (!device) {
+      device = await nav.bluetooth.requestDevice({
+        acceptAllDevices: true,
+        optionalServices: SERVICES,
+      });
+      watchDisconnect(device);
+    }
+    return connectExisting();
+  })();
+  try {
+    return await connecting;
+  } finally {
+    connecting = null;
+  }
 }
 
 export function disconnectPrinter() {
@@ -62,17 +94,41 @@ export function disconnectPrinter() {
   characteristic = null;
 }
 
+async function delay(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function writeChunk(chunk: Uint8Array) {
+  if (!characteristic) await connectExisting();
+  if (characteristic.properties.writeWithoutResponse && characteristic.writeValueWithoutResponse) {
+    await characteristic.writeValueWithoutResponse(chunk);
+  } else {
+    await characteristic.writeValue(chunk);
+  }
+}
+
 async function write(bytes: Uint8Array) {
-  if (!characteristic) throw new Error("No printer connected.");
-  const CHUNK = 180;
+  // Conservative BLE payload size improves compatibility with small thermal printers.
+  const CHUNK = 20;
   for (let i = 0; i < bytes.length; i += CHUNK) {
     const chunk = bytes.slice(i, i + CHUNK);
-    if (characteristic.writeValueWithoutResponse) {
-      await characteristic.writeValueWithoutResponse(chunk);
-    } else {
-      await characteristic.writeValue(chunk);
+    try {
+      await writeChunk(chunk);
+    } catch (firstError) {
+      characteristic = null;
+      // A printer may drop its GATT link after idle/sleep. Reconnect once and retry this chunk.
+      try {
+        await delay(350);
+        await connectExisting();
+        await writeChunk(chunk);
+      } catch {
+        const message = firstError instanceof Error ? firstError.message : String(firstError);
+        throw new Error(
+          `Bluetooth printer disconnected while printing. Keep the printer awake and nearby, then reconnect and try again. Details: ${message}`,
+        );
+      }
     }
-    await new Promise((r) => setTimeout(r, 20));
+    await delay(35);
   }
 }
 
