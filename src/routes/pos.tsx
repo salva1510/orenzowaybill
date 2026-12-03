@@ -984,81 +984,93 @@ function Index() {
 
   return (
     <div className="min-h-screen bg-background pb-28">
-      <header className="sticky top-0 z-20 bg-brand-gradient px-4 pt-5 pb-4 text-primary-foreground">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-foreground/20">
-            <Store className="h-5 w-5" />
-          </div>
-          <div className="flex-1">
-            <p className="text-xs opacity-80">New Sale</p>
-            <h1 className="text-lg font-bold">Orenzo Cheese</h1>
-          </div>
-          {user && (
-            <Link
-              to="/orders"
-              aria-label="Packing orders"
-              className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-foreground/20"
+      <header className="sticky top-0 z-20 bg-brand-gradient px-3 pt-4 pb-4 text-primary-foreground sm:px-4 sm:pt-5">
+        <div className="flex flex-col gap-3">
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/20">
+                <Store className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs opacity-80">New Sale</p>
+                <h1 className="truncate text-base font-bold sm:text-lg">Orenzo Cheese</h1>
+              </div>
+            </div>
+            <button
+              onClick={() => setAddOpen(true)}
+              aria-label="Add product"
+              title="Add product"
+              className="flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary-foreground/20 px-3 font-bold shadow-sm transition-colors hover:bg-primary-foreground/30 active:scale-95"
             >
-              <Package className="h-5 w-5" />
-            </Link>
-          )}
-          <button
-            onClick={() => setAccountOpen(true)}
-            aria-label={user ? "Account" : "Sign in"}
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-foreground/20"
-          >
-            <UserRound className="h-5 w-5" />
-          </button>
-          <button
-            onClick={() => setSummaryOpen(true)}
-            className="rounded-xl bg-primary-foreground/15 px-3 py-1.5 text-right"
-          >
-            <p className="text-[10px] opacity-80">Total items</p>
-            <p className="text-sm font-bold tabular-nums">{todayItems}</p>
-          </button>
-          <button
-            onClick={() => setSalesOpen(true)}
-            aria-label="Total sales"
-            className="rounded-xl bg-primary-foreground/15 px-2.5 py-1.5 text-right"
-          >
-            <p className="text-[10px] opacity-80">Total Sales</p>
-            <p className="text-sm font-bold tabular-nums">{peso(todaySales)}</p>
-          </button>
-          <button
-            onClick={() => setInstantOpen(true)}
-            aria-label="Instant prints"
-            className="rounded-xl bg-primary-foreground/15 px-3 py-1.5 text-right"
-          >
-            <p className="flex items-center justify-end gap-1 text-[10px] opacity-80">
-              <Zap className="h-3 w-3" />
-              Instant
-            </p>
-            <p className="text-sm font-bold tabular-nums">{todayInstant}</p>
-          </button>
+              <Plus className="h-5 w-5" />
+              <span className="text-xs">Add Product</span>
+            </button>
+          </div>
 
-          <button
-            onClick={() => setHistoryOpen(true)}
-            aria-label="Print history"
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-foreground/20"
-          >
-            <History className="h-5 w-5" />
-          </button>
-          <button
-            onClick={() => setAddOpen(true)}
-            aria-label="Add product"
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-foreground/20"
-          >
-            <Plus className="h-5 w-5" />
-          </button>
+          <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
+            {user && (
+              <Link
+                to="/orders"
+                aria-label="Packing orders"
+                title="Packing orders"
+                className="flex h-10 min-w-0 items-center justify-center gap-1 rounded-xl bg-primary-foreground/20 px-2 text-xs font-semibold"
+              >
+                <Package className="h-4 w-4 shrink-0" />
+                <span className="truncate sm:hidden">Orders</span>
+              </Link>
+            )}
+            <button
+              onClick={() => setAccountOpen(true)}
+              aria-label={user ? "Account" : "Sign in"}
+              className="flex h-10 min-w-0 items-center justify-center gap-1 rounded-xl bg-primary-foreground/20 px-2"
+            >
+              <UserRound className="h-4 w-4 shrink-0" />
+              <span className="text-[10px] font-semibold sm:hidden">Account</span>
+            </button>
+            <button
+              onClick={() => setSummaryOpen(true)}
+              className="flex h-10 min-w-0 flex-col items-center justify-center rounded-xl bg-primary-foreground/15 px-2 text-center"
+            >
+              <span className="text-[9px] opacity-80 sm:text-[10px]">Total Items</span>
+              <span className="text-xs font-bold tabular-nums sm:text-sm">{todayItems}</span>
+            </button>
+            <button
+              onClick={() => setSalesOpen(true)}
+              aria-label="Total sales"
+              className="flex h-10 min-w-0 flex-col items-center justify-center rounded-xl bg-primary-foreground/15 px-2 text-center"
+            >
+              <span className="text-[9px] opacity-80 sm:text-[10px]">Total Sales</span>
+              <span className="text-xs font-bold tabular-nums sm:text-sm">{peso(todaySales)}</span>
+            </button>
+            <button
+              onClick={() => setInstantOpen(true)}
+              aria-label="Instant prints"
+              className="flex h-10 min-w-0 flex-col items-center justify-center rounded-xl bg-primary-foreground/15 px-2 text-center"
+            >
+              <span className="flex items-center justify-center gap-1 text-[9px] opacity-80 sm:text-[10px]">
+                <Zap className="h-3 w-3" />
+                Instant
+              </span>
+              <span className="text-xs font-bold tabular-nums sm:text-sm">{todayInstant}</span>
+            </button>
+            <button
+              onClick={() => setHistoryOpen(true)}
+              aria-label="Print history"
+              className="flex h-10 min-w-0 items-center justify-center gap-1 rounded-xl bg-primary-foreground/20 px-2"
+            >
+              <History className="h-4 w-4 shrink-0" />
+              <span className="text-[10px] font-semibold sm:hidden">History</span>
+            </button>
+          </div>
         </div>
 
-        <div className="mt-4 flex items-center gap-2 rounded-xl bg-card px-3 py-2.5 text-foreground shadow-card">
-          <Search className="h-4 w-4 text-muted-foreground" />
+        <div className="mt-3 flex items-center gap-2 rounded-xl bg-card px-3 py-2.5 text-foreground shadow-card">
+          <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search products..."
-            className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            className="w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           />
         </div>
       </header>
