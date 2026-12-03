@@ -1405,7 +1405,7 @@ function Index() {
             <div className="mb-4 flex items-center justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold uppercase sm:text-xl">Total Sales</h2>
-                <p className="mt-0.5 text-xs text-muted-foreground">Daily recorded items and sales totals</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">Daily recorded items and sales totals · last 7 days</p>
               </div>
               <button
                 onClick={() => setSalesOpen(false)}
