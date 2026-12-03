@@ -870,11 +870,11 @@ function Index() {
       for (const item of day.items) {
         const safeName = item.name.replace(/"/g, '""');
         rows.push(
-          `${day.day},"\${safeName}",${item.qty},${item.price.toFixed(2)},${item.amount.toFixed(2)},${day.gross.toFixed(2)},${day.discount.toFixed(2)},${day.total.toFixed(2)}`,
+          `${day.day},"${safeName}",${item.qty},${item.price.toFixed(2)},${item.amount.toFixed(2)},${day.gross.toFixed(2)},${day.discount.toFixed(2)},${day.total.toFixed(2)}`,
         );
       }
     }
-    const blob = new Blob([rows.join("\\n")], { type: "text/csv;charset=utf-8" });
+    const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
