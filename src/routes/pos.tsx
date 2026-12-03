@@ -74,8 +74,6 @@ const PRODUCT_CATEGORIES = [
   "Quickmelt & Processed Cheese",
   "Cheese Spreads",
   "Dairy & Cream",
-  "Frozen Goods",
-  "Meat & Seafood",
   "Baking Supplies",
   "Sauces & Condiments",
   "Snacks & Biscuits",
@@ -96,8 +94,8 @@ function classifyProductCategory(product: Product): string {
   // Prioritize specific terms before broad terms such as "cheese" or "milk".
   if (includesAny(name, ["bubble wrap", "food tray", "tray", "food container", "takeout", "take away", "packaging", "printed bag", "plastic bag", "paper bag", "cup", "lid", "cling wrap", "aluminum foil", "foil", "sticker label", "thermal paper"])) return "Food Packaging";
   if (includesAny(name, ["soap", "detergent", "dishwash", "fabric conditioner", "hand wash", "foaming hand", "tissue", "trash bag", "garbage bag", "cleaner", "bleach", "disinfectant", "sponge"])) return "Cleaning & Household";
-  if (includesAny(name, ["beef", "pork", "chicken", "shrimp", "prawn", "fish fillet", "squid", "crab", "bacon", "ham ", "sausage", "hotdog", "meatball"])) return "Meat & Seafood";
-  if (includesAny(name, ["frozen", "fries", "nugget", "ice cream", "french fries"])) return "Frozen Goods";
+  if (includesAny(name, ["beef", "pork", "chicken", "shrimp", "prawn", "fish fillet", "squid", "crab", "bacon", "ham ", "sausage", "hotdog", "meatball"])) return "Others";
+  if (includesAny(name, ["frozen", "fries", "nugget", "ice cream", "french fries"])) return "Others";
   if (includesAny(name, ["cake mix", "flour", "yeast", "baking", "cake filling", "fruit filling", "paletta", "cocoa powder", "vanilla", "fondant", "sprinkle", "icing", "gelatin"])) return "Baking Supplies";
   if (includesAny(name, ["kewpie", "mayonnaise", "mayo", "ketchup", "mustard", "dressing", "sauce", "salsa", "vinegar", "pesto", "seasoning", "spice", "syrup"])) return "Sauces & Condiments";
   if (includesAny(name, ["spread", "cream cheese spread", "cheese spread"])) return "Cheese Spreads";
@@ -112,7 +110,10 @@ function classifyProductCategory(product: Product): string {
     Dairy: "Dairy & Cream",
     Snacks: "Snacks & Biscuits",
     Packaging: "Food Packaging",
-    Frozen: "Frozen Goods",
+    Frozen: "Others",
+    "Frozen Goods": "Others",
+    "Meat & Seafood": "Others",
+    Meat: "Others",
   };
   return legacy[existing] ?? existing;
 }
