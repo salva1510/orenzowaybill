@@ -1163,7 +1163,7 @@ function Index() {
         </section>
       )}
 
-      <main className="grid grid-cols-4 gap-2 px-2 sm:gap-3 sm:px-4">
+      <main className="grid grid-cols-2 gap-3 px-3 sm:gap-4 sm:px-4">
         {filtered.map((p) => {
           const inCart = cart.find((i) => i.product.id === p.id)?.qty ?? 0;
           return (
