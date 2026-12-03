@@ -55,7 +55,8 @@ function serializeHistoryItems(entry: HistoryEntry) {
   // Keep the JSONB column backwards-readable: legacy rows are arrays, while
   // new rows use an envelope containing the line items and sales totals.
   return {
-    version: 2,
+    // Legacy receipts keep version 1: their discount was never recorded.
+    version: entry.salesTotalsRecorded === true ? 2 : 1,
     lines: entry.items,
     discount,
     total,
