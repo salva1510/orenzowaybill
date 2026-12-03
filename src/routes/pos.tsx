@@ -180,6 +180,7 @@ function Index() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyLimit, setHistoryLimit] = useState(60);
   const [summaryOpen, setSummaryOpen] = useState(false);
+  const [salesOpen, setSalesOpen] = useState(false);
   const [instantOpen, setInstantOpen] = useState(false);
   const [instantDay, setInstantDay] = useState<string | null>(null);
   const [showTotals, setShowTotals] = useState(false);
@@ -645,7 +646,7 @@ function Index() {
 
   // Daily summary per item: one card grid per Manila calendar day, largest qty first.
   const dailySummary = useMemo(() => {
-    const groups = new Map<string, Map<string, number>>();
+    const groups = new Map<string, Map<string, { label: string; qty: number }>>();
     for (const entry of history) {
       const key = manilaDay(entry.printedAt);
       if (!key) continue;
@@ -655,14 +656,19 @@ function Index() {
         groups.set(key, items);
       }
       for (const item of entry.items) {
-        const name = (item.name || "Unknown").trim();
-        if (!name) continue;
-        items.set(name, (items.get(name) ?? 0) + itemQty(item.qty));
+        const label = (item.name || "Unknown").trim().replace(/\\s+/g, " ");
+        if (!label) continue;
+        const normalized = label.toLocaleLowerCase("en");
+        const existing = items.get(normalized);
+        if (existing) existing.qty += itemQty(item.qty);
+        else items.set(normalized, { label, qty: itemQty(item.qty) });
       }
     }
     return Array.from(groups.entries())
       .map(([day, items]) => {
-        const list = Array.from(items.entries()).sort((a, b) => b[1] - a[1]);
+        const list = Array.from(items.values())
+          .map(({ label, qty }) => [label, qty] as [string, number])
+          .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
         return {
           day,
           items: list,
@@ -670,6 +676,22 @@ function Index() {
         };
       })
       .filter((d) => d.items.length > 0)
+      .sort((a, b) => (a.day < b.day ? 1 : -1));
+  }, [history]);
+
+  const salesByDay = useMemo(() => {
+    const groups = new Map<string, { sales: number; receipts: number; qty: number }>();
+    for (const entry of history) {
+      const day = manilaDay(entry.printedAt);
+      if (!day) continue;
+      const current = groups.get(day) ?? { sales: 0, receipts: 0, qty: 0 };
+      current.sales += entry.items.reduce((sum, item) => sum + Number(item.price || 0) * itemQty(item.qty), 0);
+      current.receipts += 1;
+      current.qty += entry.items.reduce((sum, item) => sum + itemQty(item.qty), 0);
+      groups.set(day, current);
+    }
+    return Array.from(groups.entries())
+      .map(([day, values]) => ({ day, ...values }))
       .sort((a, b) => (a.day < b.day ? 1 : -1));
   }, [history]);
 
@@ -1147,6 +1169,44 @@ function Index() {
         </div>
       )}
 
+      {/* Total sales breakdown modal */}
+      {salesOpen && (
+        <div className="fixed inset-0 z-40 overflow-y-auto overscroll-contain bg-background p-4">
+          <div className="mx-auto max-w-lg pb-10">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-extrabold">Total Sales</h2>
+                <p className="text-xs text-muted-foreground">Printed receipts · last {HISTORY_RETENTION_DAYS} days</p>
+              </div>
+              <button onClick={() => setSalesOpen(false)} aria-label="Close" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-destructive text-destructive-foreground">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="mb-4 rounded-2xl bg-brand-gradient p-5 text-primary-foreground shadow-card">
+              <p className="text-xs font-semibold uppercase tracking-wider opacity-80">Recorded sales total</p>
+              <p className="mt-1 text-3xl font-extrabold tabular-nums">{peso(totalSales)}</p>
+              <p className="mt-2 text-xs opacity-80">{history.length} receipts · {history.reduce((sum, e) => sum + e.items.reduce((s, item) => s + itemQty(item.qty), 0), 0)} items</p>
+            </div>
+            {salesByDay.length ? (
+              <div className="space-y-3">
+                {salesByDay.map((day) => (
+                  <section key={day.day} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-sm font-bold">{day.day}</p>
+                      <p className="text-lg font-extrabold tabular-nums text-primary">{peso(day.sales)}</p>
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">{day.receipts} receipts · {day.qty} items</p>
+                  </section>
+                ))}
+              </div>
+            ) : (
+              <p className="py-10 text-center text-sm text-muted-foreground">No sales records yet.</p>
+            )}
+            <p className="mt-4 text-[11px] leading-relaxed text-muted-foreground">Based on saved print history. The app retains the last {HISTORY_RETENTION_DAYS} days of receipts, so this is not an all-time sales report.</p>
+          </div>
+        </div>
+      )}
+
       {/* Daily summary per item modal */}
       {summaryOpen && (
         <div className="fixed inset-0 z-40 overflow-y-auto bg-background p-4">
@@ -1172,13 +1232,13 @@ function Index() {
                         {day.day} — {day.total} total
                       </p>
                     </div>
-                    <div className="grid grid-cols-5 gap-2">
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
                       {day.items.map(([name, qty]) => (
                         <div
                           key={name}
-                          className="rounded-lg border border-border bg-muted/50 px-1.5 py-3 text-center"
+                          className="min-w-0 rounded-xl border border-border bg-card px-2.5 py-3 text-center shadow-sm"
                         >
-                          <p className="line-clamp-2 min-h-[2rem] break-words text-[11px] leading-tight">
+                          <p className="min-h-[2.5rem] break-words [overflow-wrap:anywhere] text-xs font-medium leading-snug text-foreground">
                             {name}
                           </p>
                           <p className="mt-1.5 text-lg font-extrabold tabular-nums">{qty}</p>
