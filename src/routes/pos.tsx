@@ -194,6 +194,7 @@ function Index() {
   const [editTikTokPrice, setEditTikTokPrice] = useState("");
   const [editShopeePrice, setEditShopeePrice] = useState("");
   const [editLazadaPrice, setEditLazadaPrice] = useState("");
+  const [editInstantPrice, setEditInstantPrice] = useState("");
   const [newName, setNewName] = useState("");
   const [newQuantity, setNewQuantity] = useState("");
   const [newPrice, setNewPrice] = useState("");
@@ -281,6 +282,7 @@ function Index() {
     setEditTikTokPrice(product.priceTikTok == null ? "" : String(product.priceTikTok));
     setEditShopeePrice(product.priceShopee == null ? "" : String(product.priceShopee));
     setEditLazadaPrice(product.priceLazada == null ? "" : String(product.priceLazada));
+    setEditInstantPrice(product.priceInstant == null ? "" : String(product.priceInstant));
   };
 
   const saveProductEdits = () => {
@@ -295,6 +297,7 @@ function Index() {
       priceTikTok: parsePlatformPrice(editTikTokPrice),
       priceShopee: parsePlatformPrice(editShopeePrice),
       priceLazada: parsePlatformPrice(editLazadaPrice),
+      priceInstant: parsePlatformPrice(editInstantPrice),
     };
     setProducts((items) => items.map((item) => item.id === editTarget.id ? updated : item));
     setCart((items) => items.map((item) => item.product.id === editTarget.id ? { ...item, product: updated } : item));
@@ -1760,6 +1763,9 @@ function Index() {
                   </label>
                   <label className="block text-xs font-semibold text-muted-foreground">Shopee Price
                     <input value={editShopeePrice} onChange={(e) => setEditShopeePrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="Shopee price (₱)" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-3 text-sm text-foreground outline-none" />
+                  </label>
+                  <label className="block text-xs font-semibold text-muted-foreground">Instant Price
+                    <input value={editInstantPrice} onChange={(e) => setEditInstantPrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="Instant price (₱)" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-3 text-sm text-foreground outline-none" />
                   </label>
                   <label className="block text-xs font-semibold text-muted-foreground">Lazada Price
                     <input value={editLazadaPrice} onChange={(e) => setEditLazadaPrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="Lazada price (₱)" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-3 text-sm text-foreground outline-none" />
