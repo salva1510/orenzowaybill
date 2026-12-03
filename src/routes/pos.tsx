@@ -383,8 +383,20 @@ function Index() {
         setSyncError(null);
       } catch (err) {
         console.error("Sync failed", err);
+        const syncErr = err as {
+          message?: string;
+          code?: string;
+          details?: string;
+          hint?: string;
+        };
+        const diagnostic = [
+          syncErr.code ? `Code: ${syncErr.code}` : "",
+          syncErr.message || (err instanceof Error ? err.message : String(err)),
+          syncErr.details ? `Details: ${syncErr.details}` : "",
+          syncErr.hint ? `Hint: ${syncErr.hint}` : "",
+        ].filter(Boolean).join(" | ");
         setSyncError(
-          "Sync failed — your records stay saved on this device. Check your connection and reopen the app.",
+          `Sync failed — products remain saved on this device. Error: ${diagnostic || "Unknown error"}`,
         );
       } finally {
         syncingRef.current = false;
