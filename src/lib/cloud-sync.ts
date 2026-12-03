@@ -29,6 +29,8 @@ export type HistoryEntry = {
   discount?: number;
   /** Net sales total after the applied discount. Absent on legacy records. */
   total?: number;
+  /** True only when the receipt's discount/total values were explicitly saved. */
+  salesTotalsRecorded?: boolean;
 };
 
 function grossHistoryTotal(items: HistoryItem[]): number {
@@ -291,6 +293,7 @@ export async function syncAll(
       items,
       discount,
       total,
+      salesTotalsRecorded: payload?.["version"] === 2,
     };
   });
 
