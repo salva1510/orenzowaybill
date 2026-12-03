@@ -690,8 +690,8 @@ function Index() {
     <div className="min-h-screen bg-background pb-28">
       <header className="sticky top-0 z-20 bg-brand-gradient px-4 pt-5 pb-4 text-primary-foreground">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-foreground/20">
-            <Store className="h-5 w-5" />
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-primary-foreground/35 bg-white p-0.5 shadow-md">
+            <img src="/orenzo-cheese-logo.svg" alt="Orenzo Cheese logo" className="h-full w-full rounded-full object-contain" />
           </div>
           <div className="flex-1">
             <p className="text-xs opacity-80">New Sale</p>
