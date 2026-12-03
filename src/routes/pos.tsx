@@ -857,18 +857,31 @@ function Index() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  // Instant-only summary per day: entries whose MOP is "Instant".
-  // "total" counts only the instant waybills (receipts) printed that day — not the products.
+  // Instant-only summary per day. Keep receipt count separate from item quantities,
+  // while also retaining the item breakdown for the Instant detail screen.
   const instantSummary = useMemo(() => {
-    const counts = new Map<string, number>();
+    const days = new Map<string, { total: number; items: Map<string, { name: string; qty: number }> }>();
     for (const entry of history) {
       if (entry.mop.trim().toLowerCase() !== "instant") continue;
       const key = manilaDay(entry.printedAt);
       if (!key) continue;
-      counts.set(key, (counts.get(key) ?? 0) + 1);
+      const day = days.get(key) ?? { total: 0, items: new Map() };
+      day.total += 1;
+      for (const item of entry.items) {
+        const name = item.name.trim();
+        if (!name) continue;
+        const current = day.items.get(name) ?? { name, qty: 0 };
+        current.qty += itemQty(item.qty);
+        day.items.set(name, current);
+      }
+      days.set(key, day);
     }
-    return Array.from(counts.entries())
-      .map(([day, total]) => ({ day, total }))
+    return Array.from(days.entries())
+      .map(([day, value]) => ({
+        day,
+        total: value.total,
+        items: Array.from(value.items.values()).sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name)),
+      }))
       .sort((a, b) => (a.day < b.day ? 1 : -1));
   }, [history]);
 
@@ -1332,8 +1345,8 @@ function Index() {
 
       {/* Cart sheet */}
       {cartOpen && !receipt && (
-        <div className="fixed inset-0 z-40 flex flex-col justify-end bg-foreground/40">
-          <div className="max-h-[88vh] overflow-y-auto rounded-t-3xl bg-background p-4">
+        <div className="fixed inset-0 z-40 flex flex-col justify-end bg-emerald-950/45 backdrop-blur-[2px]">
+          <div className="max-h-[90vh] overflow-y-auto rounded-t-[2rem] border-t-4 border-amber-400 bg-[linear-gradient(180deg,#fffaf0_0%,#f1f7ef_100%)] p-4 shadow-[0_-16px_50px_rgba(2,44,34,0.2)]">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-base font-bold">Current Order</h2>
               <button
@@ -1487,10 +1500,13 @@ function Index() {
 
       {/* Daily summary per item modal */}
       {summaryOpen && (
-        <div className="fixed inset-0 z-40 overflow-y-auto bg-background p-3 sm:p-4">
-          <div className="mx-auto max-w-5xl">
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <h2 className="text-lg font-bold uppercase sm:text-xl">Daily Summary Per Item</h2>
+        <div className="fixed inset-0 z-40 overflow-y-auto bg-[radial-gradient(ellipse_at_top,#fff0c9_0%,#fff8eb_34%,#f1f6ee_100%)] p-4">
+          <div className="mx-auto max-w-6xl pb-8">
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-emerald-700">Orenzo Cheese · Sales Analytics</p>
+                <h2 className="text-xl font-black tracking-tight text-emerald-950 uppercase sm:text-2xl">Daily Summary Per Item</h2>
+              </div>
               <button
                 onClick={() => setSummaryOpen(false)}
                 aria-label="Close"
@@ -1504,22 +1520,22 @@ function Index() {
               <>
                 {dailySummary.map((day) => (
                   <section key={day.day} className="mb-5">
-                    <div className="sticky top-0 z-10 mb-3 flex items-center gap-2 rounded-xl bg-foreground px-3 py-3 text-background shadow-sm">
+                    <div className="sticky top-0 z-10 mb-3 flex items-center gap-2 rounded-xl border border-amber-300/20 bg-[linear-gradient(110deg,#064e3b,#022c22)] px-4 py-3 text-white shadow-lg">
                       <Calendar className="h-4 w-4 shrink-0 text-destructive" />
                       <p className="min-w-0 text-sm font-bold">
                         {day.day} — {day.total} total
                       </p>
                     </div>
-                    <div className="grid grid-cols-6 gap-1 sm:gap-1.5">
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
                       {day.items.map(([name, qty]) => (
                         <div
                           key={name}
-                          className="flex min-h-20 min-w-0 flex-col items-center justify-between gap-1.5 rounded-lg border border-border bg-muted/50 px-0.5 py-2 text-center shadow-sm sm:px-1 sm:py-2.5"
+                          className="flex min-h-[100px] min-w-0 flex-col items-center justify-between gap-2 rounded-2xl border border-emerald-900/10 bg-gradient-to-b from-white via-white to-[#f6f7ec] px-2 py-3 text-center shadow-[0_5px_16px_rgba(6,78,59,0.07)] transition hover:-translate-y-0.5 hover:border-amber-300"
                         >
-                          <p className="w-full min-w-0 whitespace-normal break-words [overflow-wrap:anywhere] text-[8px] leading-tight text-foreground sm:text-[10px] sm:leading-snug">
+                          <p className="w-full min-w-0 whitespace-normal break-words [overflow-wrap:anywhere] text-[10px] font-semibold leading-snug text-emerald-950 sm:text-xs">
                             {name}
                           </p>
-                          <p className="text-xl font-extrabold tabular-nums">{qty}</p>
+                          <p className="text-2xl font-black tabular-nums text-emerald-950">{qty}</p>
                         </div>
                       ))}
                     </div>
@@ -1544,11 +1560,12 @@ function Index() {
 
       {/* Total sales by day modal */}
       {salesOpen && (
-        <div className="fixed inset-0 z-40 overflow-y-auto bg-background p-3 sm:p-4">
-          <div className="mx-auto max-w-3xl">
+        <div className="fixed inset-0 z-40 overflow-y-auto bg-[radial-gradient(ellipse_at_top,#fff0c9_0%,#fff8eb_34%,#f1f6ee_100%)] p-4">
+          <div className="mx-auto max-w-5xl pb-8">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div>
-                <h2 className="text-lg font-bold uppercase sm:text-xl">Total Sales Per Day</h2>
+                <p className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-emerald-700">Orenzo Cheese · Sales Analytics</p>
+                <h2 className="text-xl font-black tracking-tight text-emerald-950 uppercase sm:text-2xl">Total Sales Per Day</h2>
                 <p className="mt-0.5 text-xs text-muted-foreground">Separate itemized totals for each day · last 7 days</p>
               </div>
               <button
@@ -1563,8 +1580,8 @@ function Index() {
             {dailySales.length ? (
               <>
                 {dailySales.map((day) => (
-                  <section key={day.day} className="mb-5 overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-                    <div className="flex items-center justify-between gap-3 bg-foreground px-4 py-3 text-background">
+                  <section key={day.day} className="mb-5 overflow-hidden rounded-[1.35rem] border border-emerald-900/10 bg-white/95 shadow-[0_8px_24px_rgba(6,78,59,0.07)]">
+                    <div className="flex items-center justify-between gap-3 border-b border-emerald-900/10 bg-[linear-gradient(110deg,#064e3b,#022c22)] px-4 py-4 text-white">
                       <div className="flex min-w-0 items-center gap-2">
                         <Calendar className="h-4 w-4 shrink-0 text-destructive" />
                         <div className="min-w-0">
@@ -1578,9 +1595,9 @@ function Index() {
                       </div>
                     </div>
 
-                    <div className="space-y-2 p-3">
+                    <div className="space-y-2 bg-gradient-to-b from-[#f3f8f0] to-[#fffaf0] p-4">
                       {day.items.map((item, index) => (
-                        <div key={`${item.name}-${item.price}-${index}`} className="flex min-w-0 items-center justify-between gap-3 rounded-xl bg-muted/40 px-3 py-2.5">
+                        <div key={`${item.name}-${item.price}-${index}`} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-emerald-900/5 bg-white px-3 py-3 shadow-[0_3px_10px_rgba(6,78,59,0.04)]">
                           <div className="min-w-0 flex-1">
                             <p className="break-words text-sm font-semibold text-foreground">{item.name}</p>
                             <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
@@ -1632,10 +1649,10 @@ function Index() {
 
       {/* Instant prints per day modal */}
       {instantOpen && (
-        <div className="fixed inset-0 z-40 overflow-y-auto bg-background p-4">
-          <div className="mx-auto max-w-lg">
+        <div className="fixed inset-0 z-40 overflow-y-auto bg-[radial-gradient(ellipse_at_top,#fff0c9_0%,#fff8eb_34%,#f1f6ee_100%)] p-4">
+          <div className="mx-auto max-w-2xl pb-8">
             <div className="mb-4 flex items-center justify-between gap-3">
-              <h2 className="flex items-center gap-2 text-xl font-bold uppercase">
+              <h2 className="flex items-center gap-2 text-xl font-black tracking-tight text-emerald-950 uppercase">
                 <Zap className="h-5 w-5 text-primary" />
                 Instant
               </h2>
@@ -1650,7 +1667,7 @@ function Index() {
 
             {instantCurrent ? (
               <>
-                <div className="mb-4 flex items-center justify-between gap-1 rounded-xl bg-foreground px-3 py-3 text-background">
+                <div className="mb-5 flex items-center justify-between gap-1 rounded-2xl border border-amber-300/20 bg-[linear-gradient(110deg,#064e3b,#022c22)] px-4 py-3 text-white shadow-lg">
                   <button
                     onClick={() =>
                       setInstantDay(
@@ -1686,12 +1703,29 @@ function Index() {
                   </button>
                 </div>
 
-                <div className="rounded-2xl border border-border bg-muted/50 px-6 py-12 text-center">
-                  <p className="text-6xl font-bold tabular-nums">{instantCurrent.total}</p>
-                  <p className="mt-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                    instant printed
-                  </p>
+                <div className="mb-5 rounded-[1.6rem] border border-amber-300/30 bg-[linear-gradient(120deg,#064e3b_0%,#065f46_55%,#022c22_100%)] px-5 py-8 text-center text-white shadow-[0_16px_38px_rgba(6,78,59,0.2)]">
+                  <p className="text-6xl font-extrabold tabular-nums">{instantCurrent.total}</p>
+                  <p className="mt-2 text-xs font-bold uppercase tracking-wider opacity-80">Instant printed</p>
+                  <p className="mt-1 text-xs opacity-80">{instantCurrent.items.length} product names · {instantCurrent.items.reduce((sum, item) => sum + item.qty, 0)} total units</p>
                 </div>
+                <section className="overflow-hidden rounded-[1.4rem] border border-emerald-900/10 bg-white/95 shadow-[0_8px_24px_rgba(6,78,59,0.07)]">
+                  <div className="flex items-center justify-between border-b border-emerald-900/10 bg-gradient-to-r from-[#e7f3e7] via-white to-[#fff4d9] px-4 py-3.5">
+                    <h3 className="text-sm font-extrabold text-emerald-950">Products in Instant</h3>
+                    <span className="text-xs font-semibold text-muted-foreground">{instantCurrent.items.length} products</span>
+                  </div>
+                  {instantCurrent.items.length ? (
+                    <div className="divide-y divide-emerald-900/10">
+                      {instantCurrent.items.map((item) => (
+                        <div key={item.name} className="flex items-center justify-between gap-3 px-4 py-3 transition hover:bg-emerald-50/70">
+                          <span className="min-w-0 break-words text-sm font-semibold leading-snug text-emerald-950">{item.name}</span>
+                          <span className="shrink-0 rounded-full border border-emerald-200 bg-gradient-to-r from-emerald-100 to-amber-50 px-3 py-1.5 text-xs font-black tabular-nums text-emerald-950 shadow-sm">×{item.qty}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="px-4 py-8 text-center text-sm text-muted-foreground">No products recorded for this date.</p>
+                  )}
+                </section>
               </>
             ) : (
               <p className="py-10 text-center text-sm text-muted-foreground">
@@ -1707,7 +1741,7 @@ function Index() {
         <div className="fixed inset-0 z-40 flex flex-col justify-end bg-foreground/40">
           <div className="max-h-[88vh] overflow-y-auto rounded-t-3xl bg-background p-4">
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-base font-bold">Print History</h2>
+              <h2 className="text-lg font-black tracking-tight text-emerald-950">Print History</h2>
               <button
                 onClick={() => setShowTotals((s) => !s)}
                 aria-pressed={showTotals}
@@ -1728,7 +1762,7 @@ function Index() {
               </button>
             </div>
 
-            <div className="mb-3 flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2.5 text-sm">
+            <div className="mb-3 flex items-center gap-2 rounded-2xl border border-emerald-900/10 bg-white/90 px-4 py-3 text-sm shadow-sm">
               <Search className="h-4 w-4 text-muted-foreground" />
               <input
                 value={historyQuery}
