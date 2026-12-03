@@ -20,6 +20,7 @@ import {
   UserRound,
   Package,
   ArrowRight,
+  Pencil,
 } from "lucide-react";
 import { Receipt, type ReceiptData } from "@/components/pos/Receipt";
 import { printReceiptViaBluetooth, isBluetoothSupported } from "@/lib/bluetooth-printer";
@@ -249,6 +250,8 @@ function Index() {
   const [category, setCategory] = useState("All");
   const [categoryEditProduct, setCategoryEditProduct] = useState<Product | null>(null);
   const [categoryDraft, setCategoryDraft] = useState("Others");
+  const [nameEditProduct, setNameEditProduct] = useState<Product | null>(null);
+  const [nameDraft, setNameDraft] = useState("");
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
@@ -333,6 +336,30 @@ function Index() {
   const openCategoryEditor = (product: Product) => {
     setCategoryEditProduct(product);
     setCategoryDraft(classifyProductCategory(product));
+  };
+
+  const openNameEditor = (product: Product) => {
+    setNameEditProduct(product);
+    setNameDraft(product.name);
+  };
+
+  const saveProductName = () => {
+    if (!nameEditProduct) return;
+    const nextName = nameDraft.trim();
+    if (!nextName) return;
+    const productId = nameEditProduct.id;
+    setProducts((ps) =>
+      ps.map((p) => p.id === productId ? { ...p, name: nextName } : p),
+    );
+    setCart((items) =>
+      items.map((item) =>
+        item.product.id === productId
+          ? { ...item, product: { ...item.product, name: nextName } }
+          : item,
+      ),
+    );
+    setNameEditProduct(null);
+    setNameDraft("");
   };
 
   const saveProductCategory = () => {
@@ -949,9 +976,30 @@ function Index() {
                   <ImagePlus className="h-3.5 w-3.5" />
                 </span>
               </span>
-              <span className={`line-clamp-2 min-h-10 leading-snug text-card-foreground ${p.nameBold === false ? "font-medium" : "font-extrabold"} ${p.nameSize === "sm" ? "text-sm" : p.nameSize === "lg" ? "text-lg" : "text-base"} ${p.nameHighlight === "yellow" ? "rounded bg-yellow-200 px-1 text-yellow-950" : p.nameHighlight === "blue" ? "rounded bg-blue-100 px-1 text-blue-950" : p.nameHighlight === "green" ? "rounded bg-green-100 px-1 text-green-950" : ""}`}>
-                {p.name}
-              </span>
+              <div className="flex w-full min-w-0 items-start gap-1">
+                <span className={`line-clamp-2 min-h-10 min-w-0 flex-1 leading-snug text-card-foreground ${p.nameBold === false ? "font-medium" : "font-extrabold"} ${p.nameSize === "sm" ? "text-sm" : p.nameSize === "lg" ? "text-lg" : "text-base"} ${p.nameHighlight === "yellow" ? "rounded bg-yellow-200 px-1 text-yellow-950" : p.nameHighlight === "blue" ? "rounded bg-blue-100 px-1 text-blue-950" : p.nameHighlight === "green" ? "rounded bg-green-100 px-1 text-green-950" : ""}`}>
+                  {p.name}
+                </span>
+                <span
+                  role="button"
+                  tabIndex={0}
+                  title="Edit product name"
+                  aria-label={`Edit product name: ${p.name}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openNameEditor(p);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.stopPropagation();
+                      openNameEditor(p);
+                    }
+                  }}
+                  className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground"
+                >
+                  <Pencil className="h-3 w-3" />
+                </span>
+              </div>
               <span
                 role="button"
                 tabIndex={0}
@@ -1592,6 +1640,59 @@ function Index() {
                 className="w-full rounded-2xl bg-primary py-3.5 text-sm font-bold text-primary-foreground disabled:opacity-40"
               >
                 Save Product
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {nameEditProduct && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-4">
+          <div className="w-full max-w-sm rounded-3xl bg-background p-5 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="text-base font-bold">Edit product name</h2>
+                <p className="mt-1 truncate text-xs text-muted-foreground">Update the product title</p>
+              </div>
+              <button
+                onClick={() => {
+                  setNameEditProduct(null);
+                  setNameDraft("");
+                }}
+                className="shrink-0 rounded-full bg-secondary p-2 text-secondary-foreground"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <label className="mb-2 block text-xs font-semibold text-muted-foreground">Product name</label>
+            <input
+              autoFocus
+              value={nameDraft}
+              onChange={(e) => setNameDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") saveProductName();
+              }}
+              maxLength={120}
+              placeholder="Enter product name"
+              className="mb-4 w-full rounded-xl border border-border bg-card px-3 py-3 text-sm outline-none"
+            />
+            <div className="flex gap-2">
+              <button
+                onClick={() => {
+                  setNameEditProduct(null);
+                  setNameDraft("");
+                }}
+                className="flex-1 rounded-xl bg-secondary py-3 text-sm font-bold text-secondary-foreground"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={saveProductName}
+                disabled={!nameDraft.trim()}
+                className="flex-1 rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground disabled:opacity-40"
+              >
+                Save name
               </button>
             </div>
           </div>
