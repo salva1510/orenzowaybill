@@ -9,6 +9,12 @@ export type Product = {
   stock: number;
   favorite?: boolean;
   image?: string | undefined;
+  nameBold?: boolean;
+  nameSize?: string;
+  nameHighlight?: string;
+  priceBold?: boolean;
+  priceSize?: string;
+  priceHighlight?: string;
 };
 
 export type HistoryItem = { id: string; name: string; price: number; qty: number };
