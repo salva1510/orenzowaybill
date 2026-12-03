@@ -431,7 +431,14 @@ function Index() {
     setCart((items) =>
       items.map((item) =>
         item.product.id === productId
-          ? { ...item, product: { ...item.product, name: nextName, category: nameCategoryDraft } }
+          ? {
+              ...item,
+              product: {
+                ...item.product,
+                ...updatedProduct,
+                price: effectiveProductPrice(updatedProduct, salesPlatform),
+              },
+            }
           : item,
       ),
     );
