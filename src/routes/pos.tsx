@@ -476,21 +476,6 @@ function Index() {
     [query, category, products],
   );
 
-  const groupedFiltered = useMemo(() => {
-    const groups = new Map<string, Product[]>();
-    for (const product of filtered) {
-      const label = product.category?.trim() || "Uncategorized";
-      const group = groups.get(label) ?? [];
-      group.push(product);
-      groups.set(label, group);
-    }
-    return Array.from(groups.entries()).sort(([a], [b]) => {
-      if (a === "Uncategorized") return 1;
-      if (b === "Uncategorized") return -1;
-      return a.localeCompare(b);
-    });
-  }, [filtered]);
-
   const subtotal = cart.reduce((s, i) => s + i.product.price * i.qty, 0);
   const total = Math.max(0, subtotal - discount);
   const totalQty = cart.reduce((s, i) => s + i.qty, 0);
@@ -828,17 +813,10 @@ function Index() {
         </section>
       )}
 
-      <main className="space-y-6 px-4 pb-6">
-        {groupedFiltered.map(([groupName, groupProducts]) => (
-          <section key={groupName} className="space-y-3">
-            <div className="sticky top-[4.5rem] z-10 flex items-center justify-between rounded-xl border border-border bg-background/95 px-3 py-2 shadow-sm backdrop-blur">
-              <h2 className="text-sm font-extrabold uppercase tracking-wide text-foreground">{groupName}</h2>
-              <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold tabular-nums text-primary">{groupProducts.length} items</span>
-            </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {groupProducts.map((p) => {
-                const inCart = cart.find((i) => i.product.id === p.id)?.qty ?? 0;
-                return (
+      <main className="grid grid-cols-2 gap-3 px-4 sm:grid-cols-3 lg:grid-cols-4">
+        {filtered.map((p) => {
+          const inCart = cart.find((i) => i.product.id === p.id)?.qty ?? 0;
+          return (
             <button
               key={p.id}
               onClick={() => addToCart(p)}
@@ -923,11 +901,8 @@ function Index() {
                 />
               </span>
             </button>
-                );
-              })}
-            </div>
-          </section>
-        ))}
+          );
+        })}
         {!filtered.length && (
           <div className="col-span-full flex flex-col items-center py-10 text-center">
             <p className="text-sm font-semibold text-foreground">No products yet</p>
