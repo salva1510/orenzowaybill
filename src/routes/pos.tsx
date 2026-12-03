@@ -72,18 +72,11 @@ const HISTORY_KEY = "orenzo-print-history";
 
 const PRODUCT_CATEGORIES = [
   "Cheese",
-  "Quickmelt & Processed Cheese",
-  "Cheese Spreads",
-  "Dairy & Cream",
-  "Baking Supplies",
-  "Sauces & Condiments",
-  "Snacks & Biscuits",
-  "Beverages",
-  "Grocery",
-  "Food Packaging",
-  "Store Supplies",
-  "Cleaning & Household",
-  "Others",
+  "Spread",
+  "Sauce",
+  "Chocolates and Biscuits",
+  "Personal and Household Goods",
+  "Coffee and Drinks",
 ] as const;
 
 const includesAny = (name: string, words: string[]) =>
@@ -91,42 +84,46 @@ const includesAny = (name: string, words: string[]) =>
 
 function classifyProductCategory(product: Product): string {
   const name = product.name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  const existing = product.category?.trim() || "Others";
+  const existing = product.category?.trim() || "";
 
-  // Explicit product override: Jersey PRINTED belongs in Cheese.
-  if (name === "jersey printed" || name === "jersey print") return "Cheese";
-
-  // Respect a selected category once it is one of the current categories.
-  // This allows users to manually reclassify a product without name rules
-  // immediately overriding their selection.
+  // Preserve an explicit selection from the six available categories.
   if (PRODUCT_CATEGORIES.includes(existing as (typeof PRODUCT_CATEGORIES)[number])) {
     return existing;
   }
 
-  // Prioritize specific terms before broad terms such as "cheese" or "milk".
-  if (includesAny(name, ["bubble wrap", "food tray", "tray", "food container", "takeout", "take away", "packaging", "printed bag", "plastic bag", "paper bag", "cup", "lid", "cling wrap", "aluminum foil", "foil", "sticker label", "thermal paper"])) return "Food Packaging";
-  if (includesAny(name, ["soap", "detergent", "dishwash", "fabric conditioner", "hand wash", "foaming hand", "tissue", "trash bag", "garbage bag", "cleaner", "bleach", "disinfectant", "sponge"])) return "Cleaning & Household";
-  if (includesAny(name, ["beef", "pork", "chicken", "shrimp", "prawn", "fish fillet", "squid", "crab", "bacon", "ham ", "sausage", "hotdog", "meatball"])) return "Others";
-  if (includesAny(name, ["frozen", "fries", "nugget", "ice cream", "french fries"])) return "Others";
-  if (includesAny(name, ["cake mix", "flour", "yeast", "baking", "cake filling", "fruit filling", "paletta", "cocoa powder", "vanilla", "fondant", "sprinkle", "icing", "gelatin"])) return "Baking Supplies";
-  if (includesAny(name, ["kewpie", "mayonnaise", "mayo", "ketchup", "mustard", "dressing", "sauce", "salsa", "vinegar", "pesto", "seasoning", "spice", "syrup"])) return "Sauces & Condiments";
-  if (includesAny(name, ["spread", "cream cheese spread", "cheese spread"])) return "Cheese Spreads";
-  if (includesAny(name, ["quickmelt", "quick melt", "melt cheese", "processed cheese", "mozzarella", "burger slice", "cheese slice", "sliced cheese", "easymelt", "easy melt"])) return "Quickmelt & Processed Cheese";
-  if (includesAny(name, ["juice", "soft drink", "soda", "coffee", "tea", "boba", "milk tea", "beverage", "drink", "banana milk"])) return "Beverages";
-  if (includesAny(name, ["biscuit", "cookie", "chocolate", "toblerone", "cadbury", "pretzel", "cracker", "wafer", "chips", "candy", "snack", "biscoff", "speculoos"])) return "Snacks & Biscuits";
-  if (includesAny(name, ["milk", "cream", "creamer", "butter", "yogurt", "yoghurt", "margarine", "dairy", "whipping cream", "bear brand"])) return "Dairy & Cream";
-  if (includesAny(name, ["cheese", "cheddar", "parmesan", "gouda", "edam", "cheesetub", "cheese tub", "kesomelt", "keso melt", "premium bar", "top chiz"])) return "Cheese";
-
-  const legacy: Record<string, string> = {
-    Dairy: "Dairy & Cream",
-    Snacks: "Snacks & Biscuits",
-    Packaging: "Food Packaging",
-    Frozen: "Others",
-    "Frozen Goods": "Others",
-    "Meat & Seafood": "Others",
-    Meat: "Others",
+  // Convert older saved category names into the new compact category set.
+  const legacyCategoryMap: Record<string, string> = {
+    "Quickmelt & Processed Cheese": "Cheese",
+    "Cheese Spreads": "Spread",
+    "Dairy & Cream": "Cheese",
+    "Baking Supplies": "Chocolates and Biscuits",
+    "Sauces & Condiments": "Sauce",
+    "Snacks & Biscuits": "Chocolates and Biscuits",
+    Beverages: "Coffee and Drinks",
+    Grocery: "Personal and Household Goods",
+    "Food Packaging": "Personal and Household Goods",
+    "Store Supplies": "Personal and Household Goods",
+    "Cleaning & Household": "Personal and Household Goods",
+    Dairy: "Cheese",
+    Snacks: "Chocolates and Biscuits",
+    Packaging: "Personal and Household Goods",
+    Frozen: "Personal and Household Goods",
+    "Frozen Goods": "Personal and Household Goods",
+    "Meat & Seafood": "Personal and Household Goods",
+    Meat: "Personal and Household Goods",
+    Others: "Personal and Household Goods",
   };
-  return legacy[existing] ?? existing;
+
+  // Classify by product name so older records also appear under the new labels.
+  if (name === "jersey printed" || name === "jersey print") return "Cheese";
+  if (includesAny(name, ["soap", "detergent", "dishwash", "fabric conditioner", "hand wash", "foaming hand", "tissue", "trash bag", "garbage bag", "cleaner", "bleach", "disinfectant", "sponge", "bubble wrap", "food tray", "tray", "food container", "takeout", "take away", "packaging", "printed bag", "plastic bag", "paper bag", "cup", "lid", "cling wrap", "aluminum foil", "foil", "sticker label", "thermal paper"])) return "Personal and Household Goods";
+  if (includesAny(name, ["coffee", "tea", "juice", "soft drink", "soda", "boba", "milk tea", "beverage", "drink", "banana milk"])) return "Coffee and Drinks";
+  if (includesAny(name, ["kewpie", "mayonnaise", "mayo", "ketchup", "mustard", "dressing", "sauce", "salsa", "vinegar", "pesto", "seasoning", "spice", "syrup"])) return "Sauce";
+  if (includesAny(name, ["spread", "cream cheese spread"])) return "Spread";
+  if (includesAny(name, ["biscuit", "cookie", "chocolate", "toblerone", "cadbury", "pretzel", "cracker", "wafer", "chips", "candy", "snack", "biscoff", "speculoos", "cake mix", "flour", "yeast", "baking", "cake filling", "fruit filling", "paletta", "cocoa powder", "vanilla", "fondant", "sprinkle", "icing", "gelatin"])) return "Chocolates and Biscuits";
+  if (includesAny(name, ["cheese", "cheddar", "parmesan", "gouda", "edam", "cheesetub", "cheese tub", "kesomelt", "keso melt", "premium bar", "top chiz", "quickmelt", "quick melt", "melt cheese", "processed cheese", "mozzarella", "burger slice", "cheese slice", "sliced cheese", "easymelt", "easy melt", "milk", "cream", "creamer", "butter", "yogurt", "yoghurt", "margarine", "dairy", "whipping cream", "bear brand"])) return "Cheese";
+
+  return legacyCategoryMap[existing] ?? "Personal and Household Goods";
 }
 
 function loadHistory(): HistoryEntry[] {
