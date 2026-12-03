@@ -87,6 +87,36 @@ const PRODUCT_CATEGORIES = [
   "Others",
 ] as const;
 
+const includesAny = (name: string, words: string[]) =>
+  words.some((word) => name.includes(word));
+
+function classifyProductCategory(product: Product): string {
+  const name = product.name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+  // Prioritize specific terms before broad terms such as "cheese" or "milk".
+  if (includesAny(name, ["bubble wrap", "food tray", "tray", "food container", "takeout", "take away", "packaging", "printed bag", "plastic bag", "paper bag", "cup", "lid", "cling wrap", "aluminum foil", "foil", "sticker label", "thermal paper"])) return "Food Packaging";
+  if (includesAny(name, ["soap", "detergent", "dishwash", "fabric conditioner", "hand wash", "foaming hand", "tissue", "trash bag", "garbage bag", "cleaner", "bleach", "disinfectant", "sponge"])) return "Cleaning & Household";
+  if (includesAny(name, ["beef", "pork", "chicken", "shrimp", "prawn", "fish fillet", "squid", "crab", "bacon", "ham ", "sausage", "hotdog", "meatball"])) return "Meat & Seafood";
+  if (includesAny(name, ["frozen", "fries", "nugget", "ice cream", "french fries"])) return "Frozen Goods";
+  if (includesAny(name, ["cake mix", "flour", "yeast", "baking", "cake filling", "fruit filling", "paletta", "cocoa powder", "vanilla", "fondant", "sprinkle", "icing", "gelatin"])) return "Baking Supplies";
+  if (includesAny(name, ["kewpie", "mayonnaise", "mayo", "ketchup", "mustard", "dressing", "sauce", "salsa", "vinegar", "pesto", "seasoning", "spice", "syrup"])) return "Sauces & Condiments";
+  if (includesAny(name, ["spread", "cream cheese spread", "cheese spread"])) return "Cheese Spreads";
+  if (includesAny(name, ["quickmelt", "quick melt", "melt cheese", "processed cheese", "mozzarella", "burger slice", "cheese slice", "sliced cheese", "easymelt", "easy melt"])) return "Quickmelt & Processed Cheese";
+  if (includesAny(name, ["juice", "soft drink", "soda", "coffee", "tea", "boba", "milk tea", "beverage", "drink", "banana milk"])) return "Beverages";
+  if (includesAny(name, ["biscuit", "cookie", "chocolate", "toblerone", "cadbury", "pretzel", "cracker", "wafer", "chips", "candy", "snack", "biscoff", "speculoos"])) return "Snacks & Biscuits";
+  if (includesAny(name, ["milk", "cream", "creamer", "butter", "yogurt", "yoghurt", "margarine", "dairy", "whipping cream"])) return "Dairy & Cream";
+  if (includesAny(name, ["cheese", "cheddar", "parmesan", "gouda", "edam", "cheesetub", "cheese tub", "kesomelt", "keso melt", "premium bar", "top chiz"])) return "Cheese";
+
+  const existing = product.category?.trim() || "Others";
+  const legacy: Record<string, string> = {
+    Dairy: "Dairy & Cream",
+    Snacks: "Snacks & Biscuits",
+    Packaging: "Food Packaging",
+    Frozen: "Frozen Goods",
+  };
+  return legacy[existing] ?? existing;
+}
+
 function loadHistory(): HistoryEntry[] {
   try {
     const raw = localStorage.getItem(HISTORY_KEY);
@@ -243,12 +273,10 @@ function Index() {
   }, []);
 
   const categories = useMemo(() => {
-    const present = new Set(products.map((p) => p.category?.trim() || "Uncategorized"));
-    const ordered = PRODUCT_CATEGORIES.filter((name) => present.has(name));
-    const custom = Array.from(present)
+    const custom = Array.from(new Set(products.map(classifyProductCategory)))
       .filter((name) => !PRODUCT_CATEGORIES.includes(name as (typeof PRODUCT_CATEGORIES)[number]))
       .sort((a, b) => a.localeCompare(b));
-    return ["All", ...ordered, ...custom];
+    return ["All", ...PRODUCT_CATEGORIES, ...custom];
   }, [products]);
 
   const addProduct = () => {
@@ -303,7 +331,7 @@ function Index() {
 
   const openCategoryEditor = (product: Product) => {
     setCategoryEditProduct(product);
-    setCategoryDraft(product.category?.trim() || "Others");
+    setCategoryDraft(classifyProductCategory(product));
   };
 
   const saveProductCategory = () => {
@@ -426,7 +454,11 @@ function Index() {
             })),
           );
         }
-        setProducts(result.products);
+        const categorizedProducts = result.products.map((product) => ({
+          ...product,
+          category: classifyProductCategory(product),
+        }));
+        setProducts(categorizedProducts);
         setHistory(result.history);
         syncedHistoryIdsRef.current = new Set(result.history.map((e) => e.id));
         prevProductsRef.current = new Map(result.products.map((p) => [p.id, JSON.stringify(p)]));
@@ -511,7 +543,7 @@ function Index() {
     () =>
       products.filter(
         (p) =>
-          (category === "All" || p.category === category) &&
+          (category === "All" || classifyProductCategory(p) === category) &&
           p.name.toLowerCase().includes(query.trim().toLowerCase()),
       ),
     [query, category, products],
@@ -935,7 +967,7 @@ function Index() {
                 }}
                 className="mt-1 inline-flex max-w-full self-start rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary"
               >
-                <span className="truncate">{p.category || "Uncategorized"} · Edit</span>
+                <span className="truncate">{classifyProductCategory(p)} · Edit</span>
               </span>
               <span className={`mt-1 tracking-tight tabular-nums ${p.priceBold === false ? "font-medium" : "font-extrabold"} ${p.priceSize === "sm" ? "text-sm" : p.priceSize === "base" ? "text-base" : "text-lg"} ${p.priceHighlight === "yellow" ? "rounded bg-yellow-200 px-1 text-yellow-950" : p.priceHighlight === "blue" ? "rounded bg-blue-100 px-1 text-blue-950" : p.priceHighlight === "green" ? "rounded bg-green-100 px-1 text-green-950" : "text-primary"}`}>
                 {peso(p.price)}
