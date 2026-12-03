@@ -1932,20 +1932,20 @@ function Index() {
         </div>
       )}
       {addOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-foreground/40 p-4">
-          <div className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-3xl bg-background p-5">
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-emerald-950/45 p-3 backdrop-blur-[3px]">
+          <div className="max-h-[94vh] w-full max-w-md overflow-y-auto rounded-[2rem] border border-amber-300/30 bg-[linear-gradient(180deg,#fffaf0_0%,#f1f7ef_100%)] p-5 shadow-[0_20px_60px_rgba(2,44,34,0.24)]">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-base font-bold">Add Product</h2>
+              <div><p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-emerald-700">Orenzo Cheese · Product Setup</p><h2 className="text-xl font-black tracking-tight text-emerald-950">Add Product</h2></div>
               <button
                 onClick={() => setAddOpen(false)}
-                className="rounded-full bg-secondary p-2 text-secondary-foreground"
+                className="rounded-full border border-emerald-900/10 bg-emerald-100 p-2 text-emerald-950"
                 aria-label="Close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div className="space-y-3 text-sm">
-              <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-dashed border-border bg-card px-3 py-2.5">
+              <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-dashed border-emerald-800/25 bg-white/80 px-4 py-3 shadow-sm">
                 <input
                   type="file"
                   accept="image/*"
@@ -1970,7 +1970,7 @@ function Index() {
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="Product name"
-                className="w-full rounded-lg border border-border bg-card px-3 py-2.5 outline-none placeholder:text-muted-foreground"
+                className="w-full rounded-2xl border border-emerald-900/15 bg-white/85 px-4 py-3 shadow-sm outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/10 outline-none placeholder:text-muted-foreground"
               />
               <input
                 value={newQuantity}
@@ -1978,33 +1978,33 @@ function Index() {
                 inputMode="numeric"
                 pattern="[0-9]*"
                 placeholder="Quantity"
-                className="w-full rounded-lg border border-border bg-card px-3 py-2.5 outline-none placeholder:text-muted-foreground"
+                className="w-full rounded-2xl border border-emerald-900/15 bg-white/85 px-4 py-3 shadow-sm outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/10 outline-none placeholder:text-muted-foreground"
               />
               <select
                 value={newProductCategory}
                 onChange={(e) => setNewProductCategory(e.target.value)}
                 aria-label="Product category"
-                className="w-full rounded-lg border border-border bg-card px-3 py-2.5 outline-none"
+                className="w-full rounded-2xl border border-emerald-900/15 bg-white/85 px-4 py-3 shadow-sm outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/10 outline-none"
               >
                 {PRODUCT_CATEGORIES.map((item) => (
                   <option key={item} value={item}>{item}</option>
                 ))}
               </select>
-              <div className="rounded-xl border border-border bg-card p-3">
+              <div className="rounded-2xl border border-emerald-900/10 bg-white/75 p-4 shadow-sm">
                 <p className="mb-2 text-xs font-extrabold uppercase tracking-wide text-foreground">Product name style</p>
                 <div className="grid grid-cols-2 gap-2">
                   <button type="button" onClick={() => setNameBold(!nameBold)} className={`rounded-lg border px-3 py-2 text-sm ${nameBold ? "border-primary bg-primary/10 font-extrabold" : "border-border"}`}>B · Bold {nameBold ? "On" : "Off"}</button>
-                  <select aria-label="Product name size" value={nameSize} onChange={e => setNameSize(e.target.value)} className="rounded-lg border border-border bg-background px-2 py-2 text-sm"><option value="sm">Small</option><option value="base">Medium</option><option value="lg">Large</option></select>
-                  <select aria-label="Product name highlight" value={nameHighlight} onChange={e => setNameHighlight(e.target.value)} className="col-span-2 rounded-lg border border-border bg-background px-2 py-2 text-sm"><option value="none">No highlight</option><option value="yellow">Yellow highlight</option><option value="blue">Blue highlight</option><option value="green">Green highlight</option></select>
+                  <select aria-label="Product name size" value={nameSize} onChange={e => setNameSize(e.target.value)} className="rounded-xl border border-emerald-900/15 bg-[#fffaf0] px-3 py-3 text-sm"><option value="sm">Small</option><option value="base">Medium</option><option value="lg">Large</option></select>
+                  <select aria-label="Product name highlight" value={nameHighlight} onChange={e => setNameHighlight(e.target.value)} className="col-span-2 rounded-xl border border-emerald-900/15 bg-[#fffaf0] px-3 py-3 text-sm"><option value="none">No highlight</option><option value="yellow">Yellow highlight</option><option value="blue">Blue highlight</option><option value="green">Green highlight</option></select>
                 </div>
                 <p className="mb-2 mt-4 text-xs font-extrabold uppercase tracking-wide text-foreground">Price style</p>
                 <div className="grid grid-cols-2 gap-2">
                   <button type="button" onClick={() => setPriceBold(!priceBold)} className={`rounded-lg border px-3 py-2 text-sm ${priceBold ? "border-primary bg-primary/10 font-extrabold" : "border-border"}`}>B · Bold {priceBold ? "On" : "Off"}</button>
-                  <select aria-label="Price size" value={priceSize} onChange={e => setPriceSize(e.target.value)} className="rounded-lg border border-border bg-background px-2 py-2 text-sm"><option value="sm">Small</option><option value="base">Medium</option><option value="lg">Large</option></select>
-                  <select aria-label="Price highlight" value={priceHighlight} onChange={e => setPriceHighlight(e.target.value)} className="col-span-2 rounded-lg border border-border bg-background px-2 py-2 text-sm"><option value="none">No highlight</option><option value="yellow">Yellow highlight</option><option value="blue">Blue highlight</option><option value="green">Green highlight</option></select>
+                  <select aria-label="Price size" value={priceSize} onChange={e => setPriceSize(e.target.value)} className="rounded-xl border border-emerald-900/15 bg-[#fffaf0] px-3 py-3 text-sm"><option value="sm">Small</option><option value="base">Medium</option><option value="lg">Large</option></select>
+                  <select aria-label="Price highlight" value={priceHighlight} onChange={e => setPriceHighlight(e.target.value)} className="col-span-2 rounded-xl border border-emerald-900/15 bg-[#fffaf0] px-3 py-3 text-sm"><option value="none">No highlight</option><option value="yellow">Yellow highlight</option><option value="blue">Blue highlight</option><option value="green">Green highlight</option></select>
                 </div>
               </div>
-              <div className="rounded-xl border border-border bg-card p-3">
+              <div className="rounded-2xl border border-emerald-900/10 bg-white/75 p-4 shadow-sm">
                 <p className="mb-2 text-xs font-extrabold uppercase tracking-wide">Base / Default Price</p>
                 <input
                   value={newPrice}
@@ -2025,7 +2025,7 @@ function Index() {
               <button
                 onClick={addProduct}
                 disabled={!newName.trim()}
-                className="w-full rounded-2xl bg-primary py-3.5 text-sm font-bold text-primary-foreground disabled:opacity-40"
+                className="w-full rounded-2xl bg-gradient-to-r from-emerald-800 via-emerald-700 to-emerald-900 py-4 text-sm font-extrabold text-amber-50 shadow-[0_8px_20px_rgba(6,78,59,0.18)] transition hover:brightness-105 disabled:opacity-40"
               >
                 Save Product
               </button>
@@ -2203,16 +2203,16 @@ function Index() {
 
       {/* Edit product category */}
       {categoryEditTarget && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-foreground/40 p-4">
-          <div className="w-full max-w-sm rounded-3xl bg-background p-5 shadow-card">
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-emerald-950/45 p-4 backdrop-blur-[3px]">
+          <div className="w-full max-w-md rounded-[2rem] border border-amber-300/30 bg-[linear-gradient(180deg,#fffaf0_0%,#f1f7ef_100%)] p-6 shadow-[0_20px_60px_rgba(2,44,34,0.24)]">
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <h2 className="text-base font-bold">Edit Product Category</h2>
+                <h2 className="text-lg font-black tracking-tight text-emerald-950">Edit Product Category</h2>
                 <p className="mt-1 max-w-[250px] truncate text-xs text-muted-foreground">{categoryEditTarget.name}</p>
               </div>
               <button
                 onClick={() => setCategoryEditTarget(null)}
-                className="rounded-full bg-secondary p-2 text-secondary-foreground"
+                className="rounded-full border border-emerald-900/10 bg-emerald-100 p-2 text-emerald-950"
                 aria-label="Close"
               >
                 <X className="h-4 w-4" />
@@ -2222,7 +2222,7 @@ function Index() {
             <select
               value={categoryEditValue}
               onChange={(e) => setCategoryEditValue(e.target.value)}
-              className="mb-4 w-full rounded-xl border border-border bg-card px-3 py-3 text-sm outline-none"
+              className="mb-5 w-full rounded-2xl border border-emerald-900/15 bg-white/90 px-4 py-3.5 text-sm outline-none shadow-sm focus:border-emerald-600"
             >
               {["Cheese", "Dairy", "Grocery", "Snacks", "Baking Supplies", "Packaging", "Store Supplies", "Frozen", "Others"].map((item) => (
                 <option key={item} value={item}>{item}</option>
@@ -2237,7 +2237,7 @@ function Index() {
               </button>
               <button
                 onClick={saveProductCategory}
-                className="flex-1 rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground"
+                className="flex-1 rounded-2xl bg-gradient-to-r from-emerald-800 to-emerald-700 py-3.5 text-sm font-extrabold text-amber-50 shadow-md"
               >
                 Save Category
               </button>
