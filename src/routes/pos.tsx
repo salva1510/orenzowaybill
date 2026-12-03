@@ -874,11 +874,8 @@ function Index() {
                   <ImagePlus className="h-3.5 w-3.5" />
                 </span>
               </span>
-              <span className={`line-clamp-2 min-h-10 leading-snug text-card-foreground ${p.nameBold === false ? "font-medium" : "font-extrabold"} ${p.nameSize === "sm" ? "text-sm" : p.nameSize === "lg" ? "text-lg" : "text-base"} ${p.nameHighlight === "yellow" ? "rounded bg-yellow-200 px-1 text-yellow-950" : p.nameHighlight === "blue" ? "rounded bg-blue-100 px-1 text-blue-950" : p.nameHighlight === "green" ? "rounded bg-green-100 px-1 text-green-950" : ""}`}>
+              <span className={`mt-1 block w-full whitespace-normal break-words [overflow-wrap:anywhere] text-sm leading-snug text-card-foreground sm:text-base ${p.nameBold === false ? "font-medium" : "font-extrabold"} ${p.nameHighlight === "yellow" ? "rounded bg-yellow-200 px-1 text-yellow-950" : p.nameHighlight === "blue" ? "rounded bg-blue-100 px-1 text-blue-950" : p.nameHighlight === "green" ? "rounded bg-green-100 px-1 text-green-950" : ""}`}>
                 {p.name}
-              </span>
-              <span className={`mt-1 tracking-tight tabular-nums ${p.priceBold === false ? "font-medium" : "font-extrabold"} ${p.priceSize === "sm" ? "text-sm" : p.priceSize === "base" ? "text-base" : "text-lg"} ${p.priceHighlight === "yellow" ? "rounded bg-yellow-200 px-1 text-yellow-950" : p.priceHighlight === "blue" ? "rounded bg-blue-100 px-1 text-blue-950" : p.priceHighlight === "green" ? "rounded bg-green-100 px-1 text-green-950" : "text-primary"}`}>
-                {peso(p.price)}
               </span>
               <span
                 role="button"
