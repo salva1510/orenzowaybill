@@ -186,6 +186,9 @@ function Index() {
   const [newName, setNewName] = useState("");
   const [newQuantity, setNewQuantity] = useState("");
   const [newPrice, setNewPrice] = useState("");
+  const [newTikTokPrice, setNewTikTokPrice] = useState("");
+  const [newShopeePrice, setNewShopeePrice] = useState("");
+  const [newLazadaPrice, setNewLazadaPrice] = useState("");
   const [newProductCategory, setNewProductCategory] = useState("Cheese");
   const [nameBold, setNameBold] = useState(true);
   const [nameSize, setNameSize] = useState("base");
@@ -237,6 +240,9 @@ function Index() {
         id: newId(),
         name: newName.trim(),
         price,
+        priceTikTok: Number.parseFloat(newTikTokPrice.replace(/[^0-9.]/g, "")) || price,
+        priceShopee: Number.parseFloat(newShopeePrice.replace(/[^0-9.]/g, "")) || price,
+        priceLazada: Number.parseFloat(newLazadaPrice.replace(/[^0-9.]/g, "")) || price,
         stock: qty,
         category: newProductCategory,
         nameBold, nameSize, nameHighlight,
@@ -248,6 +254,7 @@ function Index() {
     setNewName("");
     setNewQuantity("");
     setNewPrice("");
+    setNewTikTokPrice(""); setNewShopeePrice(""); setNewLazadaPrice("");
     setNewProductCategory("Cheese");
     setNameBold(true); setNameSize("base"); setNameHighlight("none");
     setPriceBold(true); setPriceSize("lg"); setPriceHighlight("none");
@@ -1503,6 +1510,21 @@ function Index() {
                 aria-label="Price"
                 className="w-full rounded-lg border border-border bg-card px-3 py-2.5 outline-none placeholder:text-muted-foreground"
               />
+              <div className="rounded-xl border border-border bg-card p-3">
+                <p className="mb-2 text-xs font-extrabold uppercase tracking-wide text-foreground">Platform prices</p>
+                <p className="mb-3 text-xs text-muted-foreground">Set a separate selling price for each platform. Leave blank to use the base price.</p>
+                <div className="grid grid-cols-1 gap-2">
+                  <label className="text-xs font-semibold text-foreground">TikTok Shop
+                    <input value={newTikTokPrice} onChange={(e) => setNewTikTokPrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="TikTok price (₱)" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none placeholder:text-muted-foreground" />
+                  </label>
+                  <label className="text-xs font-semibold text-foreground">Shopee
+                    <input value={newShopeePrice} onChange={(e) => setNewShopeePrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="Shopee price (₱)" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none placeholder:text-muted-foreground" />
+                  </label>
+                  <label className="text-xs font-semibold text-foreground">Lazada
+                    <input value={newLazadaPrice} onChange={(e) => setNewLazadaPrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="Lazada price (₱)" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none placeholder:text-muted-foreground" />
+                  </label>
+                </div>
+              </div>
               <button
                 onClick={addProduct}
                 disabled={!newName.trim()}
