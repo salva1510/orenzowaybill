@@ -1566,9 +1566,9 @@ function Index() {
                     </div>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
                       {day.items.map(([name, qty]) => {
-                        const isKesoMelt = name.trim().toLowerCase().replace(/\\s+/g, " ") === "keso melt 500g";
+                        const isKesoMelt = name.trim().toLowerCase().replace(/[^a-z0-9]/g, "") === "kesomelt500g";
                         const matchingProduct = isKesoMelt
-                          ? products.find((product) => product.name.trim().toLowerCase().replace(/\\s+/g, " ") === "keso melt 500g")
+                          ? products.find((product) => product.name.trim().toLowerCase().replace(/[^a-z0-9]/g, "") === "kesomelt500g")
                           : undefined;
                         return (
                           <div
