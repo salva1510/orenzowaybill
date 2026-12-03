@@ -1163,14 +1163,14 @@ function Index() {
         </section>
       )}
 
-      <main className="grid grid-cols-2 gap-3 px-3 sm:gap-4 sm:px-4">
+      <main className="grid grid-cols-2 gap-3.5 px-3 pb-8 pt-2 sm:grid-cols-3 sm:gap-4 sm:px-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
         {filtered.map((p) => {
           const inCart = cart.find((i) => i.product.id === p.id)?.qty ?? 0;
           return (
             <button
               key={p.id}
               onClick={() => addToCart(p)}
-              className="relative flex flex-col rounded-2xl border border-border bg-card p-3 text-left shadow-card transition-transform active:scale-[0.97]"
+              className="group relative flex min-w-0 flex-col overflow-hidden rounded-[1.25rem] border border-emerald-900/10 bg-gradient-to-b from-white via-white to-[#f0f8f1] text-left shadow-[0_7px_20px_rgba(20,55,38,0.10)] ring-1 ring-white transition-all duration-200 hover:-translate-y-1 hover:border-amber-400/70 hover:shadow-[0_12px_26px_rgba(20,55,38,0.14)] active:scale-[0.98]"
             >
               <span
                 role="button"
@@ -1221,9 +1221,9 @@ function Index() {
               >
                 <Pencil className="h-3.5 w-3.5" />
               </span>
-              <span className="relative mb-2 flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl bg-secondary text-5xl">
+              <span className="relative flex aspect-[5/4] w-full items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_18%_18%,rgba(255,255,255,0.95),transparent_35%),linear-gradient(135deg,#fce7bd_0%,#f7f2df_42%,#dceee2_100%)] text-4xl sm:text-5xl after:absolute after:inset-x-0 after:bottom-0 after:h-1 after:bg-gradient-to-r after:from-amber-300 after:via-emerald-500 after:to-teal-400">
                 {p.image ? (
-                  <img src={p.image} alt={p.name} className="h-full w-full object-cover" />
+                  <img src={p.image} alt={p.name} className="h-full w-full object-contain p-2.5 drop-shadow-[0_7px_7px_rgba(20,40,25,0.12)] transition-transform duration-300 group-hover:scale-[1.07]" />
                 ) : (
                   p.emoji || "🧀"
                 )}
@@ -1247,7 +1247,7 @@ function Index() {
                 </span>
               </span>
               <div className="flex w-full min-w-0 items-start gap-1">
-                <span className={`line-clamp-2 min-h-10 min-w-0 flex-1 leading-snug text-card-foreground ${p.nameBold === false ? "font-medium" : "font-extrabold"} ${p.nameSize === "sm" ? "text-sm" : p.nameSize === "lg" ? "text-lg" : "text-base"} ${p.nameHighlight === "yellow" ? "rounded bg-yellow-200 px-1 text-yellow-950" : p.nameHighlight === "blue" ? "rounded bg-blue-100 px-1 text-blue-950" : p.nameHighlight === "green" ? "rounded bg-green-100 px-1 text-green-950" : ""}`}>
+                <span className={`line-clamp-2 min-h-[2.8rem] min-w-0 flex-1 whitespace-normal break-words [overflow-wrap:anywhere] border-t border-emerald-900/5 bg-gradient-to-r from-[#f1f8f1] via-white to-[#fff8e8] px-3 pt-3 text-[13px] leading-snug text-emerald-950 sm:text-sm ${p.nameBold === false ? "font-medium" : "font-extrabold"} ${p.nameHighlight === "yellow" ? "bg-yellow-100 text-yellow-950" : p.nameHighlight === "blue" ? "bg-blue-50 text-blue-950" : p.nameHighlight === "green" ? "bg-emerald-50 text-emerald-950" : ""}`}>
                   {p.name}
                 </span>
                 <span
