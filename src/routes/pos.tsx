@@ -20,6 +20,7 @@ import {
   UserRound,
   Package,
   ArrowRight,
+  Pencil,
 } from "lucide-react";
 import { Receipt, type ReceiptData } from "@/components/pos/Receipt";
 import { printReceiptViaBluetooth, isBluetoothSupported } from "@/lib/bluetooth-printer";
@@ -68,6 +69,65 @@ const SAMPLE_PRODUCT_IDS = new Set(Array.from({ length: 12 }, (_, index) => `p${
 
 const STORAGE_KEY = "orenzo-products";
 const HISTORY_KEY = "orenzo-print-history";
+
+const PRODUCT_CATEGORIES = [
+  "Cheese",
+  "Quickmelt & Processed Cheese",
+  "Cheese Spreads",
+  "Dairy & Cream",
+  "Baking Supplies",
+  "Sauces & Condiments",
+  "Snacks & Biscuits",
+  "Beverages",
+  "Grocery",
+  "Food Packaging",
+  "Store Supplies",
+  "Cleaning & Household",
+  "Others",
+] as const;
+
+const includesAny = (name: string, words: string[]) =>
+  words.some((word) => name.includes(word));
+
+function classifyProductCategory(product: Product): string {
+  const name = product.name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const existing = product.category?.trim() || "Others";
+
+  // Explicit product override: Jersey PRINTED belongs in Cheese.
+  if (name === "jersey printed" || name === "jersey print") return "Cheese";
+
+  // Respect a selected category once it is one of the current categories.
+  // This allows users to manually reclassify a product without name rules
+  // immediately overriding their selection.
+  if (PRODUCT_CATEGORIES.includes(existing as (typeof PRODUCT_CATEGORIES)[number])) {
+    return existing;
+  }
+
+  // Prioritize specific terms before broad terms such as "cheese" or "milk".
+  if (includesAny(name, ["bubble wrap", "food tray", "tray", "food container", "takeout", "take away", "packaging", "printed bag", "plastic bag", "paper bag", "cup", "lid", "cling wrap", "aluminum foil", "foil", "sticker label", "thermal paper"])) return "Food Packaging";
+  if (includesAny(name, ["soap", "detergent", "dishwash", "fabric conditioner", "hand wash", "foaming hand", "tissue", "trash bag", "garbage bag", "cleaner", "bleach", "disinfectant", "sponge"])) return "Cleaning & Household";
+  if (includesAny(name, ["beef", "pork", "chicken", "shrimp", "prawn", "fish fillet", "squid", "crab", "bacon", "ham ", "sausage", "hotdog", "meatball"])) return "Others";
+  if (includesAny(name, ["frozen", "fries", "nugget", "ice cream", "french fries"])) return "Others";
+  if (includesAny(name, ["cake mix", "flour", "yeast", "baking", "cake filling", "fruit filling", "paletta", "cocoa powder", "vanilla", "fondant", "sprinkle", "icing", "gelatin"])) return "Baking Supplies";
+  if (includesAny(name, ["kewpie", "mayonnaise", "mayo", "ketchup", "mustard", "dressing", "sauce", "salsa", "vinegar", "pesto", "seasoning", "spice", "syrup"])) return "Sauces & Condiments";
+  if (includesAny(name, ["spread", "cream cheese spread", "cheese spread"])) return "Cheese Spreads";
+  if (includesAny(name, ["quickmelt", "quick melt", "melt cheese", "processed cheese", "mozzarella", "burger slice", "cheese slice", "sliced cheese", "easymelt", "easy melt"])) return "Quickmelt & Processed Cheese";
+  if (includesAny(name, ["juice", "soft drink", "soda", "coffee", "tea", "boba", "milk tea", "beverage", "drink", "banana milk"])) return "Beverages";
+  if (includesAny(name, ["biscuit", "cookie", "chocolate", "toblerone", "cadbury", "pretzel", "cracker", "wafer", "chips", "candy", "snack", "biscoff", "speculoos"])) return "Snacks & Biscuits";
+  if (includesAny(name, ["milk", "cream", "creamer", "butter", "yogurt", "yoghurt", "margarine", "dairy", "whipping cream", "bear brand"])) return "Dairy & Cream";
+  if (includesAny(name, ["cheese", "cheddar", "parmesan", "gouda", "edam", "cheesetub", "cheese tub", "kesomelt", "keso melt", "premium bar", "top chiz"])) return "Cheese";
+
+  const legacy: Record<string, string> = {
+    Dairy: "Dairy & Cream",
+    Snacks: "Snacks & Biscuits",
+    Packaging: "Food Packaging",
+    Frozen: "Others",
+    "Frozen Goods": "Others",
+    "Meat & Seafood": "Others",
+    Meat: "Others",
+  };
+  return legacy[existing] ?? existing;
+}
 
 function loadHistory(): HistoryEntry[] {
   try {
@@ -124,8 +184,6 @@ function timeLabel(iso: string): string {
   });
 }
 
-const CATALOG_VERSION = "2026-11-12";
-
 function loadProducts(): Product[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -173,12 +231,37 @@ const readImageFile = (file: File): Promise<string> =>
 
 type CartItem = { product: Product; qty: number };
 
+type SalesPlatform = "base" | "tiktok" | "shopee" | "lazada";
+
+const SALES_PLATFORMS: { id: SalesPlatform; label: string }[] = [
+  { id: "base", label: "Base Price" },
+  { id: "tiktok", label: "TikTok" },
+  { id: "shopee", label: "Shopee" },
+  { id: "lazada", label: "Lazada" },
+];
+
+const parseOptionalPrice = (value: string): number | undefined => {
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  const parsed = Number.parseFloat(trimmed.replace(/[^0-9.]/g, ""));
+  return Number.isFinite(parsed) ? Math.max(0, parsed) : undefined;
+};
+
+function effectiveProductPrice(product: Product, platform: SalesPlatform): number {
+  if (platform === "base") return Math.max(0, Number(product.price) || 0);
+  const channelPrice = product.platformPrices?.[platform];
+  return typeof channelPrice === "number" && Number.isFinite(channelPrice)
+    ? Math.max(0, channelPrice)
+    : Math.max(0, Number(product.price) || 0);
+}
+
 function Index() {
   const [products, setProducts] = useState<Product[]>(loadProducts);
   const [history, setHistory] = useState<HistoryEntry[]>(loadHistory);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyLimit, setHistoryLimit] = useState(60);
   const [summaryOpen, setSummaryOpen] = useState(false);
+  const [salesOpen, setSalesOpen] = useState(false);
   const [instantOpen, setInstantOpen] = useState(false);
   const [instantDay, setInstantDay] = useState<string | null>(null);
   const [showTotals, setShowTotals] = useState(false);
@@ -186,6 +269,9 @@ function Index() {
   const [newName, setNewName] = useState("");
   const [newQuantity, setNewQuantity] = useState("");
   const [newPrice, setNewPrice] = useState("");
+  const [newTiktokPrice, setNewTiktokPrice] = useState("");
+  const [newShopeePrice, setNewShopeePrice] = useState("");
+  const [newLazadaPrice, setNewLazadaPrice] = useState("");
   const [newProductCategory, setNewProductCategory] = useState("Cheese");
   const [nameBold, setNameBold] = useState(true);
   const [nameSize, setNameSize] = useState("base");
@@ -200,7 +286,16 @@ function Index() {
   const [pinInput, setPinInput] = useState("");
   const [pinError, setPinError] = useState(false);
   const [category, setCategory] = useState("All");
-
+  const [categoryEditProduct, setCategoryEditProduct] = useState<Product | null>(null);
+  const [categoryDraft, setCategoryDraft] = useState("Others");
+  const [nameEditProduct, setNameEditProduct] = useState<Product | null>(null);
+  const [nameDraft, setNameDraft] = useState("");
+  const [nameCategoryDraft, setNameCategoryDraft] = useState("Cheese");
+  const [editBasePrice, setEditBasePrice] = useState("");
+  const [editTiktokPrice, setEditTiktokPrice] = useState("");
+  const [editShopeePrice, setEditShopeePrice] = useState("");
+  const [editLazadaPrice, setEditLazadaPrice] = useState("");
+  const [salesPlatform, setSalesPlatform] = useState<SalesPlatform>("base");
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
   }, [products]);
@@ -222,21 +317,33 @@ function Index() {
     return () => document.removeEventListener("visibilitychange", trim);
   }, []);
 
-  const categories = useMemo(
-    () => ["All", ...Array.from(new Set(products.map((p) => p.category)))],
-    [products],
-  );
+  const categories = useMemo(() => {
+    const present = new Set(products.map(classifyProductCategory));
+    const ordered = PRODUCT_CATEGORIES.filter((name) => present.has(name));
+    const custom = Array.from(present)
+      .filter((name) => !PRODUCT_CATEGORIES.includes(name as (typeof PRODUCT_CATEGORIES)[number]))
+      .sort((a, b) => a.localeCompare(b));
+    return ["All", ...ordered, ...custom];
+  }, [products]);
 
   const addProduct = () => {
     if (!newName.trim()) return;
     const qty = Math.max(0, Number.parseInt(newQuantity.replace(/[^0-9]/g, ""), 10) || 0);
     const price = Math.max(0, Number.parseFloat(newPrice.replace(/[^0-9.]/g, "")) || 0);
+    const platformPrices = {
+      tiktok: parseOptionalPrice(newTiktokPrice),
+      shopee: parseOptionalPrice(newShopeePrice),
+      lazada: parseOptionalPrice(newLazadaPrice),
+    };
     setProducts((ps) => [
       ...ps,
       {
         id: newId(),
         name: newName.trim(),
         price,
+        platformPrices: Object.fromEntries(
+          Object.entries(platformPrices).filter(([, value]) => value !== undefined),
+        ) as Product["platformPrices"],
         stock: qty,
         category: newProductCategory,
         nameBold, nameSize, nameHighlight,
@@ -248,6 +355,9 @@ function Index() {
     setNewName("");
     setNewQuantity("");
     setNewPrice("");
+    setNewTiktokPrice("");
+    setNewShopeePrice("");
+    setNewLazadaPrice("");
     setNewProductCategory("Cheese");
     setNameBold(true); setNameSize("base"); setNameHighlight("none");
     setPriceBold(true); setPriceSize("lg"); setPriceHighlight("none");
@@ -275,6 +385,84 @@ function Index() {
 
   const toggleFavorite = (id: string) => {
     setProducts((ps) => ps.map((p) => (p.id === id ? { ...p, favorite: !p.favorite } : p)));
+  };
+
+  const openCategoryEditor = (product: Product) => {
+    setCategoryEditProduct(product);
+    setCategoryDraft(classifyProductCategory(product));
+  };
+
+  const openNameEditor = (product: Product) => {
+    setNameEditProduct(product);
+    setNameDraft(product.name);
+    setNameCategoryDraft(classifyProductCategory(product));
+    setEditBasePrice(String(product.price ?? 0));
+    setEditTiktokPrice(product.platformPrices?.tiktok === undefined ? "" : String(product.platformPrices.tiktok));
+    setEditShopeePrice(product.platformPrices?.shopee === undefined ? "" : String(product.platformPrices.shopee));
+    setEditLazadaPrice(product.platformPrices?.lazada === undefined ? "" : String(product.platformPrices.lazada));
+  };
+
+  const saveProductName = () => {
+    if (!nameEditProduct) return;
+    const nextName = nameDraft.trim();
+    if (!nextName) return;
+    const productId = nameEditProduct.id;
+    const previousCategory = classifyProductCategory(nameEditProduct);
+    const nextBasePrice = Math.max(0, Number.parseFloat(editBasePrice.replace(/[^0-9.]/g, "")) || 0);
+    const nextPlatformPrices = {
+      tiktok: parseOptionalPrice(editTiktokPrice),
+      shopee: parseOptionalPrice(editShopeePrice),
+      lazada: parseOptionalPrice(editLazadaPrice),
+    };
+    const savedPlatformPrices = Object.fromEntries(
+      Object.entries(nextPlatformPrices).filter(([, value]) => value !== undefined),
+    ) as Product["platformPrices"];
+    const updatedProduct = {
+      ...nameEditProduct,
+      name: nextName,
+      category: nameCategoryDraft,
+      price: nextBasePrice,
+      platformPrices: savedPlatformPrices,
+    };
+    setProducts((ps) =>
+      ps.map((p) => p.id === productId ? updatedProduct : p),
+    );
+    setCart((items) =>
+      items.map((item) =>
+        item.product.id === productId
+          ? {
+              ...item,
+              product: {
+                ...item.product,
+                ...updatedProduct,
+                price: effectiveProductPrice(updatedProduct, salesPlatform),
+              },
+            }
+          : item,
+      ),
+    );
+    if (category !== "All" && category === previousCategory && nameCategoryDraft !== previousCategory) {
+      setCategory("All");
+    }
+    setNameEditProduct(null);
+    setNameDraft("");
+    setNameCategoryDraft("Cheese");
+    setEditBasePrice("");
+    setEditTiktokPrice("");
+    setEditShopeePrice("");
+    setEditLazadaPrice("");
+  };
+
+  const saveProductCategory = () => {
+    if (!categoryEditProduct) return;
+    const previousCategory = classifyProductCategory(categoryEditProduct);
+    setProducts((ps) =>
+      ps.map((p) =>
+        p.id === categoryEditProduct.id ? { ...p, category: categoryDraft } : p,
+      ),
+    );
+    if (category !== "All" && category === previousCategory) setCategory("All");
+    setCategoryEditProduct(null);
   };
 
   const setProductImage = (id: string, image: string) => {
@@ -365,18 +553,7 @@ function Index() {
     readyRef.current = false;
     (async () => {
       try {
-        // One-time catalog reset: the shared catalog was replaced in every
-        // account, so this device's old local products are not re-uploaded.
-        const CATALOG_KEY = "orenzo-catalog-version";
-        const resetCatalog = localStorage.getItem(CATALOG_KEY) !== CATALOG_VERSION;
-        const result = await syncAll(
-          resetCatalog ? [] : productsRef.current,
-          historyRef.current,
-        );
-        if (resetCatalog) {
-          localStorage.setItem(CATALOG_KEY, CATALOG_VERSION);
-          setCart([]);
-        }
+        const result = await syncAll(productsRef.current, historyRef.current);
         if (Object.keys(result.remap).length) {
           setCart((items) =>
             items.map((i) => ({
@@ -385,7 +562,11 @@ function Index() {
             })),
           );
         }
-        setProducts(result.products);
+        const categorizedProducts = result.products.map((product) => ({
+          ...product,
+          category: classifyProductCategory(product),
+        }));
+        setProducts(categorizedProducts);
         setHistory(result.history);
         syncedHistoryIdsRef.current = new Set(result.history.map((e) => e.id));
         prevProductsRef.current = new Map(result.products.map((p) => [p.id, JSON.stringify(p)]));
@@ -394,8 +575,20 @@ function Index() {
         setSyncError(null);
       } catch (err) {
         console.error("Sync failed", err);
+        const syncErr = err as {
+          message?: string;
+          code?: string;
+          details?: string;
+          hint?: string;
+        };
+        const diagnostic = [
+          syncErr.code ? `Code: ${syncErr.code}` : "",
+          syncErr.message || (err instanceof Error ? err.message : String(err)),
+          syncErr.details ? `Details: ${syncErr.details}` : "",
+          syncErr.hint ? `Hint: ${syncErr.hint}` : "",
+        ].filter(Boolean).join(" | ");
         setSyncError(
-          "Sync failed — your records stay saved on this device. Check your connection and reopen the app.",
+          `Sync failed — products remain saved on this device. Error: ${diagnostic || "Unknown error"}`,
         );
       } finally {
         syncingRef.current = false;
@@ -470,7 +663,7 @@ function Index() {
     () =>
       products.filter(
         (p) =>
-          (category === "All" || p.category === category) &&
+          (category === "All" || classifyProductCategory(p) === category) &&
           p.name.toLowerCase().includes(query.trim().toLowerCase()),
       ),
     [query, category, products],
@@ -490,13 +683,15 @@ function Index() {
     );
   };
 
-  const addToCart = (p: Product) =>
+  const addToCart = (p: Product) => {
+    const pricedProduct = { ...p, price: effectiveProductPrice(p, salesPlatform) };
     setCart((c) => {
       const existing = c.find((i) => i.product.id === p.id);
       return existing
         ? c.map((i) => (i.product.id === p.id ? { ...i, qty: i.qty + 1 } : i))
-        : [...c, { product: p, qty: 1 }];
+        : [...c, { product: pricedProduct, qty: 1 }];
     });
+  };
 
   // After totaling, print straight away via Bluetooth where supported.
   const checkout = () => {
@@ -521,6 +716,9 @@ function Index() {
         customerName: data.customerName,
         mop: data.mop,
         items: data.items,
+        discount: Math.max(0, subtotal - total),
+        total,
+        salesTotalsRecorded: true,
       },
       ...h,
     ]);
@@ -677,6 +875,103 @@ function Index() {
     );
   }, [history]);
 
+  // Daily sales are calculated from recorded print-history line items.
+  // Legacy entries without saved discount metadata use their gross item total.
+  const dailySales = useMemo(() => {
+    const groups = new Map<
+      string,
+      {
+        items: Map<string, { name: string; price: number; qty: number; amount: number }>;
+        gross: number;
+        discount: number;
+        total: number;
+        receipts: number;
+        legacyReceipts: number;
+      }
+    >();
+
+    for (const entry of history) {
+      const day = manilaDay(entry.printedAt);
+      if (!day) continue;
+      let group = groups.get(day);
+      if (!group) {
+        group = {
+          items: new Map(),
+          gross: 0,
+          discount: 0,
+          total: 0,
+          receipts: 0,
+          legacyReceipts: 0,
+        };
+        groups.set(day, group);
+      }
+
+      let receiptGross = 0;
+      for (const item of entry.items) {
+        const name = (item.name || "Unknown").trim() || "Unknown";
+        const qty = itemQty(item.qty);
+        const price = Math.max(0, Number(item.price) || 0);
+        const amount = price * qty;
+        receiptGross += amount;
+
+        // Keep separate rows when the same product was sold at different prices.
+        const key = `${name.toLowerCase()}::${price.toFixed(2)}`;
+        const existing = group.items.get(key);
+        if (existing) {
+          existing.qty += qty;
+          existing.amount += amount;
+        } else {
+          group.items.set(key, { name, price, qty, amount });
+        }
+      }
+
+      const recordedDiscount = Math.max(0, Number(entry.discount) || 0);
+      const hasRecordedTotals = entry.salesTotalsRecorded === true;
+      const receiptNet = hasRecordedTotals && Number.isFinite(Number(entry.total))
+        ? Math.max(0, Number(entry.total))
+        : Math.max(0, receiptGross - recordedDiscount);
+
+      group.gross += receiptGross;
+      group.discount += recordedDiscount;
+      group.total += receiptNet;
+      group.receipts += 1;
+      if (!hasRecordedTotals) group.legacyReceipts += 1;
+    }
+
+    return Array.from(groups.entries())
+      .map(([day, group]) => ({
+        day,
+        items: Array.from(group.items.values()).sort((a, b) => b.amount - a.amount),
+        gross: group.gross,
+        discount: group.discount,
+        total: group.total,
+        receipts: group.receipts,
+        legacyReceipts: group.legacyReceipts,
+      }))
+      .sort((a, b) => (a.day < b.day ? 1 : -1));
+  }, [history]);
+
+  const todaySales = dailySales.find((day) => day.day === manilaToday())?.total ?? 0;
+
+  const downloadSalesCsv = () => {
+    const rows = ["Date,Item,Qty,Unit Price,Line Total,Daily Gross,Discount,Total Sales"];
+    for (const day of dailySales) {
+      for (const item of day.items) {
+        const safeName = item.name.replace(/"/g, '""');
+        rows.push(
+          `${day.day},"${safeName}",${item.qty},${item.price.toFixed(2)},${item.amount.toFixed(2)},${day.gross.toFixed(2)},${day.discount.toFixed(2)},${day.total.toFixed(2)}`,
+        );
+      }
+    }
+    const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `daily-sales-${manilaToday()}.csv`;
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   const newSale = () => {
     setReceipt(null);
     setCart([]);
@@ -687,78 +982,119 @@ function Index() {
   };
 
   return (
-    <div className="min-h-screen bg-background pb-28">
-      <header className="sticky top-0 z-20 bg-brand-gradient px-4 pt-5 pb-4 text-primary-foreground">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-foreground/20">
-            <Store className="h-5 w-5" />
-          </div>
-          <div className="flex-1">
-            <p className="text-xs opacity-80">New Sale</p>
-            <h1 className="text-lg font-bold">Orenzo Cheese</h1>
-          </div>
-          {user && (
-            <Link
-              to="/orders"
-              aria-label="Packing orders"
-              className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-foreground/20"
+    <div className="min-h-screen w-full min-w-0 max-w-full overflow-x-hidden bg-background pb-28">
+      <header className="sticky top-0 z-20 bg-brand-gradient px-3 pt-4 pb-4 text-primary-foreground sm:px-4 sm:pt-5">
+        <div className="flex flex-col gap-3">
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/20">
+                <Store className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs opacity-80">New Sale</p>
+                <h1 className="truncate text-base font-bold sm:text-lg">Orenzo Cheese</h1>
+              </div>
+            </div>
+            <button
+              onClick={() => setAddOpen(true)}
+              aria-label="Add product"
+              title="Add product"
+              className="flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary-foreground/20 px-3 font-bold shadow-sm transition-colors hover:bg-primary-foreground/30 active:scale-95"
             >
-              <Package className="h-5 w-5" />
-            </Link>
-          )}
-          <button
-            onClick={() => setAccountOpen(true)}
-            aria-label={user ? "Account" : "Sign in"}
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-foreground/20"
-          >
-            <UserRound className="h-5 w-5" />
-          </button>
-          <button
-            onClick={() => setSummaryOpen(true)}
-            className="rounded-xl bg-primary-foreground/15 px-3 py-1.5 text-right"
-          >
-            <p className="text-[10px] opacity-80">Total items</p>
-            <p className="text-sm font-bold tabular-nums">{todayItems}</p>
-          </button>
-          <button
-            onClick={() => setInstantOpen(true)}
-            aria-label="Instant prints"
-            className="rounded-xl bg-primary-foreground/15 px-3 py-1.5 text-right"
-          >
-            <p className="flex items-center justify-end gap-1 text-[10px] opacity-80">
-              <Zap className="h-3 w-3" />
-              Instant
-            </p>
-            <p className="text-sm font-bold tabular-nums">{todayInstant}</p>
-          </button>
+              <Plus className="h-5 w-5" />
+              <span className="text-xs">Add Product</span>
+            </button>
+          </div>
 
-          <button
-            onClick={() => setHistoryOpen(true)}
-            aria-label="Print history"
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-foreground/20"
-          >
-            <History className="h-5 w-5" />
-          </button>
-          <button
-            onClick={() => setAddOpen(true)}
-            aria-label="Add product"
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-foreground/20"
-          >
-            <Plus className="h-5 w-5" />
-          </button>
+          <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
+            {user && (
+              <Link
+                to="/orders"
+                aria-label="Packing orders"
+                title="Packing orders"
+                className="flex h-10 min-w-0 items-center justify-center gap-1 rounded-xl bg-primary-foreground/20 px-2 text-xs font-semibold"
+              >
+                <Package className="h-4 w-4 shrink-0" />
+                <span className="truncate sm:hidden">Orders</span>
+              </Link>
+            )}
+            <button
+              onClick={() => setAccountOpen(true)}
+              aria-label={user ? "Account" : "Sign in"}
+              className="flex h-10 min-w-0 items-center justify-center gap-1 rounded-xl bg-primary-foreground/20 px-2"
+            >
+              <UserRound className="h-4 w-4 shrink-0" />
+              <span className="text-[10px] font-semibold sm:hidden">Account</span>
+            </button>
+            <button
+              onClick={() => setSummaryOpen(true)}
+              className="flex h-10 min-w-0 flex-col items-center justify-center rounded-xl bg-primary-foreground/15 px-2 text-center"
+            >
+              <span className="text-[9px] opacity-80 sm:text-[10px]">Total Items</span>
+              <span className="text-xs font-bold tabular-nums sm:text-sm">{todayItems}</span>
+            </button>
+            <button
+              onClick={() => setSalesOpen(true)}
+              aria-label="Total sales"
+              className="flex h-10 min-w-0 flex-col items-center justify-center rounded-xl bg-primary-foreground/15 px-2 text-center"
+            >
+              <span className="text-[9px] opacity-80 sm:text-[10px]">Total Sales</span>
+              <span className="text-xs font-bold tabular-nums sm:text-sm">{peso(todaySales)}</span>
+            </button>
+            <button
+              onClick={() => setInstantOpen(true)}
+              aria-label="Instant prints"
+              className="flex h-10 min-w-0 flex-col items-center justify-center rounded-xl bg-primary-foreground/15 px-2 text-center"
+            >
+              <span className="flex items-center justify-center gap-1 text-[9px] opacity-80 sm:text-[10px]">
+                <Zap className="h-3 w-3" />
+                Instant
+              </span>
+              <span className="text-xs font-bold tabular-nums sm:text-sm">{todayInstant}</span>
+            </button>
+            <button
+              onClick={() => setHistoryOpen(true)}
+              aria-label="Print history"
+              className="flex h-10 min-w-0 items-center justify-center gap-1 rounded-xl bg-primary-foreground/20 px-2"
+            >
+              <History className="h-4 w-4 shrink-0" />
+              <span className="text-[10px] font-semibold sm:hidden">History</span>
+            </button>
+          </div>
         </div>
 
-        <div className="mt-4 flex items-center gap-2 rounded-xl bg-card px-3 py-2.5 text-foreground shadow-card">
-          <Search className="h-4 w-4 text-muted-foreground" />
+        <div className="mt-3 flex items-center gap-2 rounded-xl bg-card px-3 py-2.5 text-foreground shadow-card">
+          <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search products..."
-            className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            className="w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           />
         </div>
       </header>
 
+
+      <div className="flex items-center gap-2 overflow-x-auto bg-background px-4 pt-2 pb-1">
+        <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Price list</span>
+        {SALES_PLATFORMS.map((platform) => (
+          <button
+            key={platform.id}
+            type="button"
+            onClick={() => setSalesPlatform(platform.id)}
+            disabled={cart.length > 0 && salesPlatform !== platform.id}
+            aria-pressed={salesPlatform === platform.id}
+            title={cart.length > 0 && salesPlatform !== platform.id ? "Start a new sale before changing the price list" : ""}
+            className={`shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+              salesPlatform === platform.id
+                ? "border-transparent bg-primary text-primary-foreground"
+                : "border-border bg-card text-muted-foreground"
+            }`}
+          >
+            {platform.label}
+          </button>
+        ))}
+      </div>
 
       <nav className="flex gap-2 overflow-x-auto bg-background px-4 py-3">
         {categories.map((c) => (
@@ -813,7 +1149,7 @@ function Index() {
         </section>
       )}
 
-      <main className="grid grid-cols-2 gap-3 px-4 sm:grid-cols-3 lg:grid-cols-4">
+      <main className="grid grid-cols-4 gap-2 px-2 sm:gap-3 sm:px-4">
         {filtered.map((p) => {
           const inCart = cart.find((i) => i.product.id === p.id)?.qty ?? 0;
           return (
@@ -874,11 +1210,51 @@ function Index() {
                   <ImagePlus className="h-3.5 w-3.5" />
                 </span>
               </span>
-              <span className={`line-clamp-2 min-h-10 leading-snug text-card-foreground ${p.nameBold === false ? "font-medium" : "font-extrabold"} ${p.nameSize === "sm" ? "text-sm" : p.nameSize === "lg" ? "text-lg" : "text-base"} ${p.nameHighlight === "yellow" ? "rounded bg-yellow-200 px-1 text-yellow-950" : p.nameHighlight === "blue" ? "rounded bg-blue-100 px-1 text-blue-950" : p.nameHighlight === "green" ? "rounded bg-green-100 px-1 text-green-950" : ""}`}>
-                {p.name}
+              <div className="flex w-full min-w-0 items-start gap-1">
+                <span className={`line-clamp-2 min-h-10 min-w-0 flex-1 leading-snug text-card-foreground ${p.nameBold === false ? "font-medium" : "font-extrabold"} ${p.nameSize === "sm" ? "text-sm" : p.nameSize === "lg" ? "text-lg" : "text-base"} ${p.nameHighlight === "yellow" ? "rounded bg-yellow-200 px-1 text-yellow-950" : p.nameHighlight === "blue" ? "rounded bg-blue-100 px-1 text-blue-950" : p.nameHighlight === "green" ? "rounded bg-green-100 px-1 text-green-950" : ""}`}>
+                  {p.name}
+                </span>
+                <span
+                  role="button"
+                  tabIndex={0}
+                  title="Edit product name"
+                  aria-label={`Edit product name: ${p.name}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openNameEditor(p);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.stopPropagation();
+                      openNameEditor(p);
+                    }
+                  }}
+                  className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground"
+                >
+                  <Pencil className="h-3 w-3" />
+                </span>
+              </div>
+              <span
+                role="button"
+                tabIndex={0}
+                title="Tap to change category"
+                aria-label={`Change category for ${p.name}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openCategoryEditor(p);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.stopPropagation();
+                    openCategoryEditor(p);
+                  }
+                }}
+                className="mt-1 inline-flex max-w-full self-start rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary"
+              >
+                <span className="truncate">{classifyProductCategory(p)} · Edit</span>
               </span>
               <span className={`mt-1 tracking-tight tabular-nums ${p.priceBold === false ? "font-medium" : "font-extrabold"} ${p.priceSize === "sm" ? "text-sm" : p.priceSize === "base" ? "text-base" : "text-lg"} ${p.priceHighlight === "yellow" ? "rounded bg-yellow-200 px-1 text-yellow-950" : p.priceHighlight === "blue" ? "rounded bg-blue-100 px-1 text-blue-950" : p.priceHighlight === "green" ? "rounded bg-green-100 px-1 text-green-950" : "text-primary"}`}>
-                {peso(p.price)}
+                {peso(effectiveProductPrice(p, salesPlatform))}
               </span>
               <span
                 role="button"
@@ -1089,10 +1465,10 @@ function Index() {
 
       {/* Daily summary per item modal */}
       {summaryOpen && (
-        <div className="fixed inset-0 z-40 overflow-y-auto bg-background p-4">
-          <div className="mx-auto max-w-lg">
+        <div className="fixed inset-0 z-40 overflow-y-auto bg-background p-3 sm:p-4">
+          <div className="mx-auto max-w-5xl">
             <div className="mb-4 flex items-center justify-between gap-3">
-              <h2 className="text-xl font-bold uppercase">Daily Summary Per Item</h2>
+              <h2 className="text-lg font-bold uppercase sm:text-xl">Daily Summary Per Item</h2>
               <button
                 onClick={() => setSummaryOpen(false)}
                 aria-label="Close"
@@ -1106,22 +1482,22 @@ function Index() {
               <>
                 {dailySummary.map((day) => (
                   <section key={day.day} className="mb-5">
-                    <div className="sticky top-0 z-10 mb-2 flex items-center gap-2 rounded-lg bg-foreground px-3 py-2 text-background">
+                    <div className="sticky top-0 z-10 mb-3 flex items-center gap-2 rounded-xl bg-foreground px-3 py-3 text-background shadow-sm">
                       <Calendar className="h-4 w-4 shrink-0 text-destructive" />
-                      <p className="truncate text-sm font-bold">
+                      <p className="min-w-0 text-sm font-bold">
                         {day.day} — {day.total} total
                       </p>
                     </div>
-                    <div className="grid grid-cols-5 gap-2">
+                    <div className="grid grid-cols-6 gap-1 sm:gap-1.5">
                       {day.items.map(([name, qty]) => (
                         <div
                           key={name}
-                          className="rounded-lg border border-border bg-muted/50 px-1.5 py-3 text-center"
+                          className="flex min-h-20 min-w-0 flex-col items-center justify-between gap-1.5 rounded-lg border border-border bg-muted/50 px-0.5 py-2 text-center shadow-sm sm:px-1 sm:py-2.5"
                         >
-                          <p className="line-clamp-2 min-h-[2rem] break-words text-[11px] leading-tight">
+                          <p className="w-full min-w-0 whitespace-normal break-words [overflow-wrap:anywhere] text-[8px] leading-tight text-foreground sm:text-[10px] sm:leading-snug">
                             {name}
                           </p>
-                          <p className="mt-1.5 text-lg font-extrabold tabular-nums">{qty}</p>
+                          <p className="text-xl font-extrabold tabular-nums">{qty}</p>
                         </div>
                       ))}
                     </div>
@@ -1138,6 +1514,94 @@ function Index() {
             ) : (
               <p className="py-10 text-center text-sm text-muted-foreground">
                 No printed items yet.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Total sales by day modal */}
+      {salesOpen && (
+        <div className="fixed inset-0 z-40 overflow-y-auto bg-background p-3 sm:p-4">
+          <div className="mx-auto max-w-3xl">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold uppercase sm:text-xl">Total Sales Per Day</h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">Separate itemized totals for each day · last 7 days</p>
+              </div>
+              <button
+                onClick={() => setSalesOpen(false)}
+                aria-label="Close"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-destructive text-destructive-foreground"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {dailySales.length ? (
+              <>
+                {dailySales.map((day) => (
+                  <section key={day.day} className="mb-5 overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+                    <div className="flex items-center justify-between gap-3 bg-foreground px-4 py-3 text-background">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <Calendar className="h-4 w-4 shrink-0 text-destructive" />
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-bold">{day.day}</p>
+                          <p className="text-[10px] opacity-75">{day.receipts} recorded receipts</p>
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="text-[10px] opacity-75">TOTAL SALES</p>
+                        <p className="text-base font-extrabold tabular-nums">{peso(day.total)}</p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2 p-3">
+                      {day.items.map((item, index) => (
+                        <div key={`${item.name}-${item.price}-${index}`} className="flex min-w-0 items-center justify-between gap-3 rounded-xl bg-muted/40 px-3 py-2.5">
+                          <div className="min-w-0 flex-1">
+                            <p className="break-words text-sm font-semibold text-foreground">{item.name}</p>
+                            <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
+                              {item.qty} × {peso(item.price)}
+                            </p>
+                          </div>
+                          <p className="shrink-0 text-sm font-bold tabular-nums">{peso(item.amount)}</p>
+                        </div>
+                      ))}
+
+                      <div className="mt-3 space-y-1 border-t border-border pt-3 text-sm">
+                        <div className="flex justify-between text-muted-foreground">
+                          <span>Gross item sales</span>
+                          <span className="tabular-nums">{peso(day.gross)}</span>
+                        </div>
+                        <div className="flex justify-between text-muted-foreground">
+                          <span>Recorded discounts</span>
+                          <span className="tabular-nums">−{peso(day.discount)}</span>
+                        </div>
+                        <div className="flex justify-between border-t border-border pt-2 font-extrabold text-foreground">
+                          <span>Net total sales</span>
+                          <span className="tabular-nums text-primary">{peso(day.total)}</span>
+                        </div>
+                        {day.legacyReceipts > 0 && (
+                          <p className="pt-1 text-[10px] leading-relaxed text-muted-foreground">
+                            {day.legacyReceipts} older receipt(s) do not contain saved discount details. Their totals are calculated from item price × quantity before discounts.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </section>
+                ))}
+                <button
+                  onClick={downloadSalesCsv}
+                  className="mb-5 w-full rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground"
+                >
+                  ⬇️ DOWNLOAD SALES CSV
+                </button>
+                <div className="h-16" />
+              </>
+            ) : (
+              <p className="py-10 text-center text-sm text-muted-foreground">
+                No sales recorded yet.
               </p>
             )}
           </div>
@@ -1413,7 +1877,7 @@ function Index() {
       )}
       {addOpen && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-foreground/40 p-4">
-          <div className="w-full max-w-sm rounded-3xl bg-background p-5">
+          <div className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-3xl bg-background p-5">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-base font-bold">Add Product</h2>
               <button
@@ -1466,7 +1930,7 @@ function Index() {
                 aria-label="Product category"
                 className="w-full rounded-lg border border-border bg-card px-3 py-2.5 outline-none"
               >
-                {["Cheese", "Dairy", "Grocery", "Snacks", "Baking Supplies", "Packaging", "Store Supplies", "Frozen", "Others"].map((item) => (
+                {PRODUCT_CATEGORIES.map((item) => (
                   <option key={item} value={item}>{item}</option>
                 ))}
               </select>
@@ -1484,14 +1948,24 @@ function Index() {
                   <select aria-label="Price highlight" value={priceHighlight} onChange={e => setPriceHighlight(e.target.value)} className="col-span-2 rounded-lg border border-border bg-background px-2 py-2 text-sm"><option value="none">No highlight</option><option value="yellow">Yellow highlight</option><option value="blue">Blue highlight</option><option value="green">Green highlight</option></select>
                 </div>
               </div>
-              <input
-                value={newPrice}
-                onChange={(e) => setNewPrice(e.target.value.replace(/[^0-9.]/g, ""))}
-                inputMode="decimal"
-                placeholder="Price"
-                aria-label="Price"
-                className="w-full rounded-lg border border-border bg-card px-3 py-2.5 outline-none placeholder:text-muted-foreground"
-              />
+              <div className="rounded-xl border border-border bg-card p-3">
+                <p className="mb-2 text-xs font-extrabold uppercase tracking-wide">Base / Default Price</p>
+                <input
+                  value={newPrice}
+                  onChange={(e) => setNewPrice(e.target.value.replace(/[^0-9.]/g, ""))}
+                  inputMode="decimal"
+                  placeholder="Base price"
+                  aria-label="Base price"
+                  className="mb-3 w-full rounded-lg border border-border bg-background px-3 py-2.5 outline-none placeholder:text-muted-foreground"
+                />
+                <p className="mb-2 text-xs font-extrabold uppercase tracking-wide">Marketplace Prices</p>
+                <div className="grid grid-cols-1 gap-2">
+                  <input value={newTiktokPrice} onChange={(e) => setNewTiktokPrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="TikTok price (optional)" aria-label="TikTok price" className="w-full rounded-lg border border-border bg-background px-3 py-2.5 outline-none placeholder:text-muted-foreground" />
+                  <input value={newShopeePrice} onChange={(e) => setNewShopeePrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="Shopee price (optional)" aria-label="Shopee price" className="w-full rounded-lg border border-border bg-background px-3 py-2.5 outline-none placeholder:text-muted-foreground" />
+                  <input value={newLazadaPrice} onChange={(e) => setNewLazadaPrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="Lazada price (optional)" aria-label="Lazada price" className="w-full rounded-lg border border-border bg-background px-3 py-2.5 outline-none placeholder:text-muted-foreground" />
+                </div>
+                <p className="mt-2 text-[10px] text-muted-foreground">A blank marketplace price uses the Base / Default Price.</p>
+              </div>
               <button
                 onClick={addProduct}
                 disabled={!newName.trim()}
@@ -1504,7 +1978,126 @@ function Index() {
         </div>
       )}
 
+      {nameEditProduct && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-4">
+          <div className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-3xl bg-background p-5 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="text-base font-bold">Edit Product</h2>
+                <p className="mt-1 truncate text-xs text-muted-foreground">Update product name and category</p>
+              </div>
+              <button
+                onClick={() => {
+                  setNameEditProduct(null);
+                  setNameDraft("");
+                  setNameCategoryDraft("Cheese");
+                }}
+                className="shrink-0 rounded-full bg-secondary p-2 text-secondary-foreground"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <label className="mb-2 block text-xs font-semibold text-muted-foreground">Product name</label>
+            <input
+              autoFocus
+              value={nameDraft}
+              onChange={(e) => setNameDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") saveProductName();
+              }}
+              maxLength={120}
+              placeholder="Enter product name"
+              className="mb-4 w-full rounded-xl border border-border bg-card px-3 py-3 text-sm outline-none"
+            />
+            <label className="mb-2 block text-xs font-semibold text-muted-foreground">Product category</label>
+            <select
+              value={nameCategoryDraft}
+              onChange={(e) => setNameCategoryDraft(e.target.value)}
+              className="mb-4 w-full rounded-xl border border-border bg-card px-3 py-3 text-sm outline-none"
+            >
+              {PRODUCT_CATEGORIES.map((item) => (
+                <option key={item} value={item}>{item}</option>
+              ))}
+            </select>
+            <div className="mb-4 rounded-xl border border-border bg-card p-3">
+              <p className="mb-2 text-xs font-extrabold uppercase tracking-wide">Base / Default Price</p>
+              <input
+                value={editBasePrice}
+                onChange={(e) => setEditBasePrice(e.target.value.replace(/[^0-9.]/g, ""))}
+                inputMode="decimal"
+                aria-label="Base price"
+                placeholder="Base price"
+                className="mb-3 w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none"
+              />
+              <p className="mb-2 text-xs font-extrabold uppercase tracking-wide">Marketplace Prices</p>
+              <div className="grid grid-cols-1 gap-2">
+                <input value={editTiktokPrice} onChange={(e) => setEditTiktokPrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" aria-label="TikTok price" placeholder="TikTok price (optional)" className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none" />
+                <input value={editShopeePrice} onChange={(e) => setEditShopeePrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" aria-label="Shopee price" placeholder="Shopee price (optional)" className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none" />
+                <input value={editLazadaPrice} onChange={(e) => setEditLazadaPrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" aria-label="Lazada price" placeholder="Lazada price (optional)" className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none" />
+              </div>
+              <p className="mt-2 text-[10px] text-muted-foreground">A blank marketplace price uses the Base / Default Price.</p>
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={() => {
+                  setNameEditProduct(null);
+                  setNameDraft("");
+                  setNameCategoryDraft("Cheese");
+                }}
+                className="flex-1 rounded-xl bg-secondary py-3 text-sm font-bold text-secondary-foreground"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={saveProductName}
+                disabled={!nameDraft.trim()}
+                className="flex-1 rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground disabled:opacity-40"
+              >
+                Save changes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Delete product PIN prompt */}
+      {categoryEditProduct && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-4">
+          <div className="w-full max-w-sm rounded-3xl bg-background p-5 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="text-base font-bold">Change product category</h2>
+                <p className="mt-1 truncate text-xs text-muted-foreground">{categoryEditProduct.name}</p>
+              </div>
+              <button
+                onClick={() => setCategoryEditProduct(null)}
+                className="shrink-0 rounded-full bg-secondary p-2 text-secondary-foreground"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <label className="mb-2 block text-xs font-semibold text-muted-foreground">Select category</label>
+            <select
+              value={categoryDraft}
+              onChange={(e) => setCategoryDraft(e.target.value)}
+              className="mb-4 w-full rounded-xl border border-border bg-card px-3 py-3 text-sm outline-none"
+            >
+              {PRODUCT_CATEGORIES.map((item) => (
+                <option key={item} value={item}>{item}</option>
+              ))}
+            </select>
+            <button
+              onClick={saveProductCategory}
+              className="w-full rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground"
+            >
+              Save category
+            </button>
+          </div>
+        </div>
+      )}
+
       {deleteTarget && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-foreground/40 p-4">
           <div className="w-full max-w-xs rounded-3xl bg-background p-5">

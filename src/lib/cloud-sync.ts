@@ -9,6 +9,11 @@ export type Product = {
   stock: number;
   favorite?: boolean;
   image?: string | undefined;
+  platformPrices?: {
+    tiktok?: number;
+    shopee?: number;
+    lazada?: number;
+  };
   nameBold?: boolean;
   nameSize?: string;
   nameHighlight?: string;
@@ -25,7 +30,49 @@ export type HistoryEntry = {
   customerName: string;
   mop: string;
   items: HistoryItem[];
+  /** Discount actually applied to this sale. Absent on legacy records. */
+  discount?: number;
+  /** Net sales total after the applied discount. Absent on legacy records. */
+  total?: number;
+  /** True only when the receipt's discount/total values were explicitly saved. */
+  salesTotalsRecorded?: boolean;
 };
+
+function grossHistoryTotal(items: HistoryItem[]): number {
+  return items.reduce(
+    (sum, item) => sum + Math.max(0, Number(item.price) || 0) * itemQtyForSales(item.qty),
+    0,
+  );
+}
+
+function itemQtyForSales(qty: number): number {
+  const value = Number(qty);
+  return Number.isFinite(value) && value > 0 ? value : 1;
+}
+
+function serializeHistoryItems(entry: HistoryEntry) {
+  const gross = grossHistoryTotal(entry.items);
+  const discount = Math.max(0, Number(entry.discount) || 0);
+  const total = Number.isFinite(Number(entry.total))
+    ? Math.max(0, Number(entry.total))
+    : Math.max(0, gross - discount);
+
+  // Keep items as an array for compatibility with older app versions.
+  // Older clients read each line's normal fields and safely ignore __sales.
+  return entry.items.map((item, index) =>
+    index === 0
+      ? {
+          ...item,
+          __sales: {
+            // Legacy receipts keep version 1: their discount was never recorded.
+            version: entry.salesTotalsRecorded === true ? 2 : 1,
+            discount,
+            total,
+          },
+        }
+      : item,
+  );
+}
 
 /** Print history is kept for this many Manila calendar days, newest first. */
 export const HISTORY_RETENTION_DAYS = 7;
@@ -160,6 +207,10 @@ export async function syncAll(
     stock: Number(row.stock ?? 0),
     favorite: Boolean(row.favorite),
     image: (row.image as string | null) ?? undefined,
+    platformPrices:
+      row.platform_prices && typeof row.platform_prices === "object"
+        ? (row.platform_prices as Product["platformPrices"])
+        : {},
   }));
 
   const cloudById = new Map(cloudProducts.map((p) => [p.id, p]));
@@ -201,6 +252,7 @@ export async function syncAll(
     emoji: p.emoji,
     favorite: Boolean(p.favorite),
     image: p.image ?? null,
+    platform_prices: p.platformPrices ?? {},
   }));
   for (const part of chunk(productRows, 50)) {
     const { error } = await supabase.from("products").upsert(part as never);
@@ -223,12 +275,26 @@ export async function syncAll(
     .lt("printed_at", cutoffIso);
   if (purgeError) console.error("history purge failed", purgeError);
 
-  const cloudHistoryAll: HistoryEntry[] = (cloudHistoryRows ?? []).map((row) => ({
-    id: row.id as string,
-    printedAt: row.printed_at as string,
-    customerName: (row.customer_name as string) || "—",
-    mop: (row.mop as string) || "—",
-    items: ((row.items as unknown[]) ?? []).map((raw) => {
+  const cloudHistoryAll: HistoryEntry[] = (cloudHistoryRows ?? []).map((row) => {
+    const rawPayload = row.items as unknown;
+    // Also accept the short-lived envelope format used by an earlier preview.
+    const envelope =
+      rawPayload && !Array.isArray(rawPayload) && typeof rawPayload === "object"
+        ? (rawPayload as Record<string, unknown>)
+        : null;
+    const rawLines = Array.isArray(rawPayload)
+      ? rawPayload
+      : Array.isArray(envelope?.["lines"])
+        ? (envelope["lines"] as unknown[])
+        : [];
+    const firstLine = (rawLines[0] ?? {}) as Record<string, unknown>;
+    const inlineSales =
+      firstLine["__sales"] && typeof firstLine["__sales"] === "object"
+        ? (firstLine["__sales"] as Record<string, unknown>)
+        : null;
+    const salesMeta = envelope ?? inlineSales;
+
+    const items: HistoryItem[] = rawLines.map((raw) => {
       const item = (raw ?? {}) as Record<string, unknown>;
       return {
         id: String(item["id"] ?? ""),
@@ -236,8 +302,25 @@ export async function syncAll(
         price: Number(item["price"] ?? 0),
         qty: Number(item["qty"] ?? 1),
       };
-    }),
-  }));
+    });
+    const discount = Math.max(0, Number(salesMeta?.["discount"] ?? 0) || 0);
+    const gross = grossHistoryTotal(items);
+    const storedTotal = salesMeta?.["total"];
+    const total = storedTotal !== undefined && Number.isFinite(Number(storedTotal))
+      ? Math.max(0, Number(storedTotal))
+      : Math.max(0, gross - discount);
+
+    return {
+      id: row.id as string,
+      printedAt: row.printed_at as string,
+      customerName: (row.customer_name as string) || "—",
+      mop: (row.mop as string) || "—",
+      items,
+      discount,
+      total,
+      salesTotalsRecorded: salesMeta?.["version"] === 2,
+    };
+  });
 
   const cloudHistory = pruneHistory(cloudHistoryAll);
 
@@ -254,7 +337,7 @@ export async function syncAll(
     printed_at: e.printedAt,
     customer_name: e.customerName,
     mop: e.mop,
-    items: e.items,
+    items: serializeHistoryItems(e),
   }));
   for (const part of chunk(historyRows, 50)) {
     const { error } = await supabase.from("print_history").upsert(part as never);
@@ -285,6 +368,7 @@ export async function pushProducts(
     emoji: p.emoji,
     favorite: Boolean(p.favorite),
     image: p.image ?? null,
+    platform_prices: p.platformPrices ?? {},
   }));
   for (const part of chunk(rows, 50)) {
     const { error } = await supabase.from("products").upsert(part as never);
@@ -310,7 +394,7 @@ export async function pushHistoryEntries(
     printed_at: e.printedAt,
     customer_name: e.customerName,
     mop: e.mop,
-    items: e.items,
+    items: serializeHistoryItems(e),
   }));
   for (const part of chunk(rows, 50)) {
     const { error } = await supabase.from("print_history").upsert(part as never);
