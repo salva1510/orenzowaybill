@@ -1512,15 +1512,23 @@ function Index() {
                 <button
                   type="button"
                   onClick={() => {
-                    setSummaryOpen(false);
-                    setNewName("Kesomelt");
-                    setNewProductCategory("Cheese");
-                    setNewQuantity("");
-                    setNewPrice("");
-                    setNewTiktokPrice("");
-                    setNewShopeePrice("");
-                    setNewLazadaPrice("");
-                    setAddOpen(true);
+                    const recordedName = "Kesomelt 500g";
+                    setProducts((current) => {
+                      if (current.some((product) => product.name.trim().toLowerCase() === recordedName.toLowerCase())) {
+                        return current;
+                      }
+                      return [
+                        ...current,
+                        {
+                          id: newId(),
+                          name: recordedName,
+                          price: 0,
+                          stock: 0,
+                          category: "Cheese",
+                          emoji: "🧀",
+                        },
+                      ];
+                    });
                   }}
                   className="flex h-11 items-center gap-2 rounded-full bg-gradient-to-r from-emerald-800 to-emerald-950 px-4 text-xs font-extrabold text-amber-50 shadow-md transition hover:brightness-110"
                 >
