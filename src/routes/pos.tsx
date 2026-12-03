@@ -272,10 +272,12 @@ function Index() {
   }, []);
 
   const categories = useMemo(() => {
-    const custom = Array.from(new Set(products.map(classifyProductCategory)))
+    const present = new Set(products.map(classifyProductCategory));
+    const ordered = PRODUCT_CATEGORIES.filter((name) => present.has(name));
+    const custom = Array.from(present)
       .filter((name) => !PRODUCT_CATEGORIES.includes(name as (typeof PRODUCT_CATEGORIES)[number]))
       .sort((a, b) => a.localeCompare(b));
-    return ["All", ...PRODUCT_CATEGORIES, ...custom];
+    return ["All", ...ordered, ...custom];
   }, [products]);
 
   const addProduct = () => {
