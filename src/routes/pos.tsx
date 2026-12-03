@@ -262,6 +262,7 @@ function Index() {
   const [historyLimit, setHistoryLimit] = useState(60);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [salesOpen, setSalesOpen] = useState(false);
+  const [selectedSalesDay, setSelectedSalesDay] = useState<string | null>(null);
   const [instantOpen, setInstantOpen] = useState(false);
   const [instantDay, setInstantDay] = useState<string | null>(null);
   const [showTotals, setShowTotals] = useState(false);
@@ -1566,10 +1567,10 @@ function Index() {
               <div>
                 <p className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-emerald-700">Orenzo Cheese · Sales Analytics</p>
                 <h2 className="text-xl font-black tracking-tight text-emerald-950 uppercase sm:text-2xl">Total Sales Per Day</h2>
-                <p className="mt-0.5 text-xs text-muted-foreground">Separate itemized totals for each day · last 7 days</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">Tap a date to view its product names, quantities, unit prices, and item totals</p>
               </div>
               <button
-                onClick={() => setSalesOpen(false)}
+                onClick={() => { setSalesOpen(false); setSelectedSalesDay(null); }}
                 aria-label="Close"
                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-destructive text-destructive-foreground"
               >
@@ -1579,57 +1580,75 @@ function Index() {
 
             {dailySales.length ? (
               <>
-                {dailySales.map((day) => (
-                  <section key={day.day} className="mb-5 overflow-hidden rounded-[1.35rem] border border-emerald-900/10 bg-white/95 shadow-[0_8px_24px_rgba(6,78,59,0.07)]">
-                    <div className="flex items-center justify-between gap-3 border-b border-emerald-900/10 bg-[linear-gradient(110deg,#064e3b,#022c22)] px-4 py-4 text-white">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <Calendar className="h-4 w-4 shrink-0 text-destructive" />
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-bold">{day.day}</p>
-                          <p className="text-[10px] opacity-75">{day.receipts} recorded receipts</p>
-                        </div>
-                      </div>
-                      <div className="shrink-0 text-right">
-                        <p className="text-[10px] opacity-75">TOTAL SALES</p>
-                        <p className="text-base font-extrabold tabular-nums">{peso(day.total)}</p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2 bg-gradient-to-b from-[#f3f8f0] to-[#fffaf0] p-4">
-                      {day.items.map((item, index) => (
-                        <div key={`${item.name}-${item.price}-${index}`} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-emerald-900/5 bg-white px-3 py-3 shadow-[0_3px_10px_rgba(6,78,59,0.04)]">
-                          <div className="min-w-0 flex-1">
-                            <p className="break-words text-sm font-semibold text-foreground">{item.name}</p>
-                            <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
-                              {item.qty} × {peso(item.price)}
-                            </p>
+                <div className="mb-4 flex items-center justify-between rounded-2xl border border-emerald-900/10 bg-white/90 px-4 py-3 shadow-sm">
+                  <span className="text-xs font-bold uppercase tracking-wider text-emerald-900">All recorded sales days</span>
+                  <span className="text-xs font-semibold text-muted-foreground">{dailySales.length} days</span>
+                </div>
+                {dailySales.map((day) => {
+                  const expanded = selectedSalesDay === day.day;
+                  return (
+                    <section key={day.day} className="mb-3 overflow-hidden rounded-[1.35rem] border border-emerald-900/10 bg-white/95 shadow-[0_8px_24px_rgba(6,78,59,0.07)]">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedSalesDay(expanded ? null : day.day)}
+                        aria-expanded={expanded}
+                        className="flex w-full items-center justify-between gap-3 bg-[linear-gradient(110deg,#064e3b,#022c22)] px-4 py-4 text-left text-white transition hover:brightness-110"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <Calendar className="h-5 w-5 shrink-0 text-amber-300" />
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-extrabold">{day.day}</p>
+                            <p className="text-[10px] opacity-75">{day.receipts} recorded receipts · {day.items.length} products</p>
+                            <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-amber-200">{expanded ? "Hide product details" : "Tap to view product details"}</p>
                           </div>
-                          <p className="shrink-0 text-sm font-bold tabular-nums">{peso(item.amount)}</p>
                         </div>
-                      ))}
+                        <div className="flex shrink-0 items-center gap-3">
+                          <div className="text-right">
+                            <p className="text-[10px] font-bold tracking-wider opacity-75">TOTAL SALES</p>
+                            <p className="text-lg font-black tabular-nums">{peso(day.total)}</p>
+                          </div>
+                          <span className="text-xl font-bold text-amber-200">{expanded ? "−" : "+"}</span>
+                        </div>
+                      </button>
 
-                      <div className="mt-3 space-y-1 border-t border-border pt-3 text-sm">
-                        <div className="flex justify-between text-muted-foreground">
-                          <span>Gross item sales</span>
-                          <span className="tabular-nums">{peso(day.gross)}</span>
+                      {expanded && (
+                        <div className="space-y-2 bg-gradient-to-b from-[#f3f8f0] to-[#fffaf0] p-4">
+                          {day.items.map((item, index) => (
+                            <div key={`${item.name}-${item.price}-${index}`} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-emerald-900/5 bg-white px-3 py-3 shadow-[0_3px_10px_rgba(6,78,59,0.04)]">
+                              <div className="min-w-0 flex-1">
+                                <p className="break-words text-sm font-semibold text-foreground">{item.name}</p>
+                                <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
+                                  {item.qty} × {peso(item.price)}
+                                </p>
+                              </div>
+                              <p className="shrink-0 text-sm font-bold tabular-nums">{peso(item.amount)}</p>
+                            </div>
+                          ))}
+
+                          <div className="mt-3 space-y-1 border-t border-border pt-3 text-sm">
+                            <div className="flex justify-between text-muted-foreground">
+                              <span>Gross item sales</span>
+                              <span className="tabular-nums">{peso(day.gross)}</span>
+                            </div>
+                            <div className="flex justify-between text-muted-foreground">
+                              <span>Recorded discounts</span>
+                              <span className="tabular-nums">−{peso(day.discount)}</span>
+                            </div>
+                            <div className="flex justify-between border-t border-border pt-2 font-extrabold text-foreground">
+                              <span>Net total sales</span>
+                              <span className="tabular-nums text-primary">{peso(day.total)}</span>
+                            </div>
+                            {day.legacyReceipts > 0 && (
+                              <p className="pt-1 text-[10px] leading-relaxed text-muted-foreground">
+                                {day.legacyReceipts} older receipt(s) do not contain saved discount details. Their totals are calculated from item price × quantity before discounts.
+                              </p>
+                            )}
+                          </div>
                         </div>
-                        <div className="flex justify-between text-muted-foreground">
-                          <span>Recorded discounts</span>
-                          <span className="tabular-nums">−{peso(day.discount)}</span>
-                        </div>
-                        <div className="flex justify-between border-t border-border pt-2 font-extrabold text-foreground">
-                          <span>Net total sales</span>
-                          <span className="tabular-nums text-primary">{peso(day.total)}</span>
-                        </div>
-                        {day.legacyReceipts > 0 && (
-                          <p className="pt-1 text-[10px] leading-relaxed text-muted-foreground">
-                            {day.legacyReceipts} older receipt(s) do not contain saved discount details. Their totals are calculated from item price × quantity before discounts.
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  </section>
-                ))}
+                      )}
+                    </section>
+                  );
+                })}
                 <button
                   onClick={downloadSalesCsv}
                   className="mb-5 w-full rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground"
