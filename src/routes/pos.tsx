@@ -69,6 +69,24 @@ const SAMPLE_PRODUCT_IDS = new Set(Array.from({ length: 12 }, (_, index) => `p${
 const STORAGE_KEY = "orenzo-products";
 const HISTORY_KEY = "orenzo-print-history";
 
+const PRODUCT_CATEGORIES = [
+  "Cheese",
+  "Quickmelt & Processed Cheese",
+  "Cheese Spreads",
+  "Dairy & Cream",
+  "Frozen Goods",
+  "Meat & Seafood",
+  "Baking Supplies",
+  "Sauces & Condiments",
+  "Snacks & Biscuits",
+  "Beverages",
+  "Grocery",
+  "Food Packaging",
+  "Store Supplies",
+  "Cleaning & Household",
+  "Others",
+] as const;
+
 function loadHistory(): HistoryEntry[] {
   try {
     const raw = localStorage.getItem(HISTORY_KEY);
@@ -200,6 +218,8 @@ function Index() {
   const [pinInput, setPinInput] = useState("");
   const [pinError, setPinError] = useState(false);
   const [category, setCategory] = useState("All");
+  const [categoryEditProduct, setCategoryEditProduct] = useState<Product | null>(null);
+  const [categoryDraft, setCategoryDraft] = useState("Others");
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
@@ -222,10 +242,14 @@ function Index() {
     return () => document.removeEventListener("visibilitychange", trim);
   }, []);
 
-  const categories = useMemo(
-    () => ["All", ...Array.from(new Set(products.map((p) => p.category)))],
-    [products],
-  );
+  const categories = useMemo(() => {
+    const present = new Set(products.map((p) => p.category?.trim() || "Uncategorized"));
+    const ordered = PRODUCT_CATEGORIES.filter((name) => present.has(name));
+    const custom = Array.from(present)
+      .filter((name) => !PRODUCT_CATEGORIES.includes(name as (typeof PRODUCT_CATEGORIES)[number]))
+      .sort((a, b) => a.localeCompare(b));
+    return ["All", ...ordered, ...custom];
+  }, [products]);
 
   const addProduct = () => {
     if (!newName.trim()) return;
@@ -275,6 +299,23 @@ function Index() {
 
   const toggleFavorite = (id: string) => {
     setProducts((ps) => ps.map((p) => (p.id === id ? { ...p, favorite: !p.favorite } : p)));
+  };
+
+  const openCategoryEditor = (product: Product) => {
+    setCategoryEditProduct(product);
+    setCategoryDraft(product.category?.trim() || "Others");
+  };
+
+  const saveProductCategory = () => {
+    if (!categoryEditProduct) return;
+    const previousCategory = categoryEditProduct.category;
+    setProducts((ps) =>
+      ps.map((p) =>
+        p.id === categoryEditProduct.id ? { ...p, category: categoryDraft } : p,
+      ),
+    );
+    if (category !== "All" && category === previousCategory) setCategory("All");
+    setCategoryEditProduct(null);
   };
 
   const setProductImage = (id: string, image: string) => {
@@ -877,6 +918,25 @@ function Index() {
               <span className={`line-clamp-2 min-h-10 leading-snug text-card-foreground ${p.nameBold === false ? "font-medium" : "font-extrabold"} ${p.nameSize === "sm" ? "text-sm" : p.nameSize === "lg" ? "text-lg" : "text-base"} ${p.nameHighlight === "yellow" ? "rounded bg-yellow-200 px-1 text-yellow-950" : p.nameHighlight === "blue" ? "rounded bg-blue-100 px-1 text-blue-950" : p.nameHighlight === "green" ? "rounded bg-green-100 px-1 text-green-950" : ""}`}>
                 {p.name}
               </span>
+              <span
+                role="button"
+                tabIndex={0}
+                title="Tap to change category"
+                aria-label={`Change category for ${p.name}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openCategoryEditor(p);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.stopPropagation();
+                    openCategoryEditor(p);
+                  }
+                }}
+                className="mt-1 inline-flex max-w-full self-start rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary"
+              >
+                <span className="truncate">{p.category || "Uncategorized"} · Edit</span>
+              </span>
               <span className={`mt-1 tracking-tight tabular-nums ${p.priceBold === false ? "font-medium" : "font-extrabold"} ${p.priceSize === "sm" ? "text-sm" : p.priceSize === "base" ? "text-base" : "text-lg"} ${p.priceHighlight === "yellow" ? "rounded bg-yellow-200 px-1 text-yellow-950" : p.priceHighlight === "blue" ? "rounded bg-blue-100 px-1 text-blue-950" : p.priceHighlight === "green" ? "rounded bg-green-100 px-1 text-green-950" : "text-primary"}`}>
                 {peso(p.price)}
               </span>
@@ -1466,7 +1526,7 @@ function Index() {
                 aria-label="Product category"
                 className="w-full rounded-lg border border-border bg-card px-3 py-2.5 outline-none"
               >
-                {["Cheese", "Dairy", "Grocery", "Snacks", "Baking Supplies", "Packaging", "Store Supplies", "Frozen", "Others"].map((item) => (
+                {PRODUCT_CATEGORIES.map((item) => (
                   <option key={item} value={item}>{item}</option>
                 ))}
               </select>
@@ -1505,6 +1565,42 @@ function Index() {
       )}
 
       {/* Delete product PIN prompt */}
+      {categoryEditProduct && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-4">
+          <div className="w-full max-w-sm rounded-3xl bg-background p-5 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="text-base font-bold">Change product category</h2>
+                <p className="mt-1 truncate text-xs text-muted-foreground">{categoryEditProduct.name}</p>
+              </div>
+              <button
+                onClick={() => setCategoryEditProduct(null)}
+                className="shrink-0 rounded-full bg-secondary p-2 text-secondary-foreground"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <label className="mb-2 block text-xs font-semibold text-muted-foreground">Select category</label>
+            <select
+              value={categoryDraft}
+              onChange={(e) => setCategoryDraft(e.target.value)}
+              className="mb-4 w-full rounded-xl border border-border bg-card px-3 py-3 text-sm outline-none"
+            >
+              {PRODUCT_CATEGORIES.map((item) => (
+                <option key={item} value={item}>{item}</option>
+              ))}
+            </select>
+            <button
+              onClick={saveProductCategory}
+              className="w-full rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground"
+            >
+              Save category
+            </button>
+          </div>
+        </div>
+      )}
+
       {deleteTarget && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-foreground/40 p-4">
           <div className="w-full max-w-xs rounded-3xl bg-background p-5">
