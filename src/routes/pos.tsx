@@ -1113,9 +1113,9 @@ function Index() {
 
       {favorites.length > 0 && (
         <section className="px-4 pb-3">
-          <div className="mb-2 flex items-center gap-1.5">
+          <div className="mb-3 flex items-center gap-2">
             <Star className="h-3.5 w-3.5 fill-primary text-primary" />
-            <h2 className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
+            <h2 className="text-[11px] font-extrabold tracking-[0.16em] text-emerald-950 uppercase">
               Favorites
             </h2>
           </div>
