@@ -1508,13 +1508,23 @@ function Index() {
                 <p className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-emerald-700">Orenzo Cheese · Sales Analytics</p>
                 <h2 className="text-xl font-black tracking-tight text-emerald-950 uppercase sm:text-2xl">Daily Summary Per Item</h2>
               </div>
-              <button
-                onClick={() => setSummaryOpen(false)}
-                aria-label="Close"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-destructive text-destructive-foreground"
-              >
-                <X className="h-5 w-5" />
-              </button>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => { setSummaryOpen(false); setAddOpen(true); }}
+                  className="flex h-11 items-center gap-2 rounded-full bg-gradient-to-r from-emerald-800 to-emerald-950 px-4 text-xs font-extrabold text-amber-50 shadow-md transition hover:brightness-110"
+                >
+                  <Plus className="h-4 w-4" />
+                  ADD PRODUCT
+                </button>
+                <button
+                  onClick={() => setSummaryOpen(false)}
+                  aria-label="Close"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-destructive text-destructive-foreground"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
             </div>
 
             {dailySummary.length ? (
