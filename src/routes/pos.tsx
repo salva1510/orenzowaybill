@@ -656,7 +656,7 @@ function Index() {
         groups.set(key, items);
       }
       for (const item of entry.items) {
-        const label = (item.name || "Unknown").trim().replace(/\\s+/g, " ");
+        const label = (item.name || "Unknown").trim().replace(/\s+/g, " ");
         if (!label) continue;
         const normalized = label.toLocaleLowerCase("en");
         const existing = items.get(normalized);
