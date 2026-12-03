@@ -181,6 +181,7 @@ function Index() {
   const [historyLimit, setHistoryLimit] = useState(60);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [salesOpen, setSalesOpen] = useState(false);
+  const [selectedSalesDay, setSelectedSalesDay] = useState<string | null>(null);
   const [instantOpen, setInstantOpen] = useState(false);
   const [instantDay, setInstantDay] = useState<string | null>(null);
   const [showTotals, setShowTotals] = useState(false);
@@ -680,18 +681,42 @@ function Index() {
   }, [history]);
 
   const salesByDay = useMemo(() => {
-    const groups = new Map<string, { sales: number; receipts: number; qty: number }>();
+    const groups = new Map<string, {
+      sales: number;
+      receipts: number;
+      qty: number;
+      items: Map<string, { name: string; price: number; qty: number; total: number }>;
+    }>();
     for (const entry of history) {
       const day = manilaDay(entry.printedAt);
       if (!day) continue;
-      const current = groups.get(day) ?? { sales: 0, receipts: 0, qty: 0 };
+      const current = groups.get(day) ?? {
+        sales: 0, receipts: 0, qty: 0,
+        items: new Map<string, { name: string; price: number; qty: number; total: number }>(),
+      };
       current.sales += entry.items.reduce((sum, item) => sum + Number(item.price || 0) * itemQty(item.qty), 0);
       current.receipts += 1;
       current.qty += entry.items.reduce((sum, item) => sum + itemQty(item.qty), 0);
+      for (const item of entry.items) {
+        const name = (item.name || "Unknown").trim().replace(/\\s+/g, " ");
+        const price = Number(item.price || 0);
+        const key = `${name.toLocaleLowerCase("en")}::${price}`;
+        const line = current.items.get(key) ?? { name, price, qty: 0, total: 0 };
+        const quantity = itemQty(item.qty);
+        line.qty += quantity;
+        line.total += price * quantity;
+        current.items.set(key, line);
+      }
       groups.set(day, current);
     }
     return Array.from(groups.entries())
-      .map(([day, values]) => ({ day, ...values }))
+      .map(([day, values]) => ({
+        day,
+        sales: values.sales,
+        receipts: values.receipts,
+        qty: values.qty,
+        items: Array.from(values.items.values()).sort((a, b) => a.name.localeCompare(b.name) || a.price - b.price),
+      }))
       .sort((a, b) => (a.day < b.day ? 1 : -1));
   }, [history]);
 
@@ -1190,12 +1215,45 @@ function Index() {
             {salesByDay.length ? (
               <div className="space-y-3">
                 {salesByDay.map((day) => (
-                  <section key={day.day} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-                    <div className="flex items-center justify-between gap-3">
-                      <p className="text-sm font-bold">{day.day}</p>
-                      <p className="text-lg font-extrabold tabular-nums text-primary">{peso(day.sales)}</p>
-                    </div>
-                    <p className="mt-1 text-xs text-muted-foreground">{day.receipts} receipts · {day.qty} items</p>
+                  <section key={day.day} className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSalesDay((current) => current === day.day ? null : day.day)}
+                      aria-expanded={selectedSalesDay === day.day}
+                      className="flex w-full items-center justify-between gap-3 p-4 text-left transition hover:bg-secondary/50"
+                    >
+                      <span className="min-w-0">
+                        <span className="block text-sm font-bold">{day.day}</span>
+                        <span className="mt-1 block text-xs text-muted-foreground">{day.receipts} receipts · {day.qty} items · {day.items.length} product/price lines</span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2">
+                        <span className="text-lg font-extrabold tabular-nums text-primary">{peso(day.sales)}</span>
+                        <ChevronDown className={`h-4 w-4 transition-transform ${selectedSalesDay === day.day ? "rotate-180" : ""}`} />
+                      </span>
+                    </button>
+                    {selectedSalesDay === day.day && (
+                      <div className="border-t border-border bg-secondary/20 p-3">
+                        <div className="mb-2 grid grid-cols-[minmax(0,1fr)_auto_auto] gap-2 px-2 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                          <span>Product</span><span className="text-right">Qty</span><span className="text-right">Amount</span>
+                        </div>
+                        <div className="space-y-1.5">
+                          {day.items.map((item, index) => (
+                            <div key={`${item.name}-${item.price}-${index}`} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 rounded-xl bg-card px-2.5 py-2.5">
+                              <span className="min-w-0">
+                                <span className="block break-words text-xs font-semibold leading-snug text-foreground">{item.name}</span>
+                                <span className="mt-0.5 block text-[10px] text-muted-foreground">{peso(item.price)} each</span>
+                              </span>
+                              <span className="text-xs font-bold tabular-nums text-foreground">×{item.qty}</span>
+                              <span className="text-right text-xs font-extrabold tabular-nums text-primary">{peso(item.total)}</span>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
+                          <span className="text-xs font-bold text-muted-foreground">Daily total</span>
+                          <span className="text-base font-extrabold tabular-nums text-primary">{peso(day.sales)}</span>
+                        </div>
+                      </div>
+                    )}
                   </section>
                 ))}
               </div>
