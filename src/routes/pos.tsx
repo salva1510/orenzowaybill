@@ -1089,10 +1089,10 @@ function Index() {
 
       {/* Daily summary per item modal */}
       {summaryOpen && (
-        <div className="fixed inset-0 z-40 overflow-y-auto bg-background p-4">
-          <div className="mx-auto max-w-lg">
+        <div className="fixed inset-0 z-40 overflow-y-auto bg-background p-3 sm:p-4">
+          <div className="mx-auto max-w-5xl">
             <div className="mb-4 flex items-center justify-between gap-3">
-              <h2 className="text-xl font-bold uppercase">Daily Summary Per Item</h2>
+              <h2 className="text-lg font-bold uppercase sm:text-xl">Daily Summary Per Item</h2>
               <button
                 onClick={() => setSummaryOpen(false)}
                 aria-label="Close"
@@ -1106,22 +1106,22 @@ function Index() {
               <>
                 {dailySummary.map((day) => (
                   <section key={day.day} className="mb-5">
-                    <div className="sticky top-0 z-10 mb-2 flex items-center gap-2 rounded-lg bg-foreground px-3 py-2 text-background">
+                    <div className="sticky top-0 z-10 mb-3 flex items-center gap-2 rounded-xl bg-foreground px-3 py-3 text-background shadow-sm">
                       <Calendar className="h-4 w-4 shrink-0 text-destructive" />
-                      <p className="truncate text-sm font-bold">
+                      <p className="min-w-0 text-sm font-bold">
                         {day.day} — {day.total} total
                       </p>
                     </div>
-                    <div className="grid grid-cols-5 gap-2">
+                    <div className="grid grid-cols-6 gap-1 sm:gap-1.5">
                       {day.items.map(([name, qty]) => (
                         <div
                           key={name}
-                          className="rounded-lg border border-border bg-muted/50 px-1.5 py-3 text-center"
+                          className="flex min-h-20 min-w-0 flex-col items-center justify-between gap-1.5 rounded-lg border border-border bg-muted/50 px-0.5 py-2 text-center shadow-sm sm:px-1 sm:py-2.5"
                         >
-                          <p className="line-clamp-2 min-h-[2rem] break-words text-[11px] leading-tight">
+                          <p className="w-full min-w-0 whitespace-normal break-words [overflow-wrap:anywhere] text-[8px] leading-tight text-foreground sm:text-[10px] sm:leading-snug">
                             {name}
                           </p>
-                          <p className="mt-1.5 text-lg font-extrabold tabular-nums">{qty}</p>
+                          <p className="text-xl font-extrabold tabular-nums">{qty}</p>
                         </div>
                       ))}
                     </div>
