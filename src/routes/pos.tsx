@@ -465,7 +465,7 @@ function Index() {
     setEditLazadaPrice("");
   };
 
-  const saveProductCategory = () => {
+  const saveCategoryEditProduct = () => {
     if (!categoryEditProduct) return;
     const previousCategory = classifyProductCategory(categoryEditProduct);
     setProducts((ps) =>
@@ -2125,7 +2125,7 @@ function Index() {
               ))}
             </select>
             <button
-              onClick={saveProductCategory}
+              onClick={saveCategoryEditProduct}
               className="w-full rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground"
             >
               Save category
