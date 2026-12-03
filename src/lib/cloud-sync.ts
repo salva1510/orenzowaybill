@@ -52,15 +52,21 @@ function serializeHistoryItems(entry: HistoryEntry) {
     ? Math.max(0, Number(entry.total))
     : Math.max(0, gross - discount);
 
-  // Keep the JSONB column backwards-readable: legacy rows are arrays, while
-  // new rows use an envelope containing the line items and sales totals.
-  return {
-    // Legacy receipts keep version 1: their discount was never recorded.
-    version: entry.salesTotalsRecorded === true ? 2 : 1,
-    lines: entry.items,
-    discount,
-    total,
-  };
+  // Keep items as an array for compatibility with older app versions.
+  // Older clients read each line's normal fields and safely ignore __sales.
+  return entry.items.map((item, index) =>
+    index === 0
+      ? {
+          ...item,
+          __sales: {
+            // Legacy receipts keep version 1: their discount was never recorded.
+            version: entry.salesTotalsRecorded === true ? 2 : 1,
+            discount,
+            total,
+          },
+        }
+      : item,
+  );
 }
 
 /** Print history is kept for this many Manila calendar days, newest first. */
@@ -261,15 +267,23 @@ export async function syncAll(
 
   const cloudHistoryAll: HistoryEntry[] = (cloudHistoryRows ?? []).map((row) => {
     const rawPayload = row.items as unknown;
-    const payload =
+    // Also accept the short-lived envelope format used by an earlier preview.
+    const envelope =
       rawPayload && !Array.isArray(rawPayload) && typeof rawPayload === "object"
         ? (rawPayload as Record<string, unknown>)
         : null;
     const rawLines = Array.isArray(rawPayload)
       ? rawPayload
-      : Array.isArray(payload?.["lines"])
-        ? (payload["lines"] as unknown[])
+      : Array.isArray(envelope?.["lines"])
+        ? (envelope["lines"] as unknown[])
         : [];
+    const firstLine = (rawLines[0] ?? {}) as Record<string, unknown>;
+    const inlineSales =
+      firstLine["__sales"] && typeof firstLine["__sales"] === "object"
+        ? (firstLine["__sales"] as Record<string, unknown>)
+        : null;
+    const salesMeta = envelope ?? inlineSales;
+
     const items: HistoryItem[] = rawLines.map((raw) => {
       const item = (raw ?? {}) as Record<string, unknown>;
       return {
@@ -279,9 +293,9 @@ export async function syncAll(
         qty: Number(item["qty"] ?? 1),
       };
     });
-    const discount = Math.max(0, Number(payload?.["discount"] ?? 0) || 0);
+    const discount = Math.max(0, Number(salesMeta?.["discount"] ?? 0) || 0);
     const gross = grossHistoryTotal(items);
-    const storedTotal = payload?.["total"];
+    const storedTotal = salesMeta?.["total"];
     const total = storedTotal !== undefined && Number.isFinite(Number(storedTotal))
       ? Math.max(0, Number(storedTotal))
       : Math.max(0, gross - discount);
@@ -294,7 +308,7 @@ export async function syncAll(
       items,
       discount,
       total,
-      salesTotalsRecorded: payload?.["version"] === 2,
+      salesTotalsRecorded: salesMeta?.["version"] === 2,
     };
   });
 
