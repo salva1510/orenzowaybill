@@ -1289,9 +1289,6 @@ function Index() {
               >
                 <span className="truncate">{classifyProductCategory(p)} · Edit</span>
               </span>
-              <span className={`mt-1 tracking-tight tabular-nums ${p.priceBold === false ? "font-medium" : "font-extrabold"} ${p.priceSize === "sm" ? "text-sm" : p.priceSize === "base" ? "text-base" : "text-lg"} ${p.priceHighlight === "yellow" ? "rounded bg-yellow-200 px-1 text-yellow-950" : p.priceHighlight === "blue" ? "rounded bg-blue-100 px-1 text-blue-950" : p.priceHighlight === "green" ? "rounded bg-green-100 px-1 text-green-950" : "text-primary"}`}>
-                {peso(effectiveProductPrice(p, salesPlatform))}
-              </span>
               <span
                 role="button"
                 tabIndex={0}
