@@ -17,6 +17,7 @@ import {
   ChevronRight,
   Zap,
   ImagePlus,
+  Pencil,
   UserRound,
   Package,
   ArrowRight,
@@ -183,6 +184,9 @@ function Index() {
   const [instantDay, setInstantDay] = useState<string | null>(null);
   const [showTotals, setShowTotals] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState<Product | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editCategory, setEditCategory] = useState("Cheese");
   const [newName, setNewName] = useState("");
   const [newQuantity, setNewQuantity] = useState("");
   const [newPrice, setNewPrice] = useState("");
@@ -260,6 +264,20 @@ function Index() {
     setPriceBold(true); setPriceSize("lg"); setPriceHighlight("none");
     setNewImage(null);
     setAddOpen(false);
+  };
+
+  const openEditProduct = (product: Product) => {
+    setEditTarget(product);
+    setEditName(product.name);
+    setEditCategory(product.category || "Others");
+  };
+
+  const saveProductEdits = () => {
+    if (!editTarget || !editName.trim()) return;
+    const updated = { ...editTarget, name: editName.trim(), category: editCategory };
+    setProducts((items) => items.map((item) => item.id === editTarget.id ? updated : item));
+    setCart((items) => items.map((item) => item.product.id === editTarget.id ? { ...item, product: updated } : item));
+    setEditTarget(null);
   };
 
   const removeProduct = (id: string) => {
@@ -865,8 +883,18 @@ function Index() {
               >
                 <Trash2 className="h-4 w-4" />
               </span>
+              <span
+                role="button"
+                tabIndex={0}
+                aria-label={`Edit ${p.name}`}
+                onClick={(e) => { e.stopPropagation(); openEditProduct(p); }}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); openEditProduct(p); } }}
+                className="absolute top-2 right-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-background/90 text-primary shadow-card"
+              >
+                <Pencil className="h-4 w-4" />
+              </span>
               {inCart > 0 && (
-                <span className="absolute top-2 right-2 z-10 flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground tabular-nums">
+                <span className="absolute top-11 right-2 z-10 flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground tabular-nums">
                   {inCart}
                 </span>
               )}
@@ -1430,8 +1458,8 @@ function Index() {
         </div>
       )}
       {addOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-foreground/40 p-4">
-          <div className="w-full max-w-sm rounded-3xl bg-background p-5">
+        <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto overscroll-contain bg-foreground/40 p-3 pt-[max(12px,env(safe-area-inset-top))] pb-[max(12px,env(safe-area-inset-bottom))]">
+          <div className="my-auto max-h-[calc(100dvh-24px)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-3xl bg-background p-5 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-base font-bold">Add Product</h2>
               <button
@@ -1532,6 +1560,28 @@ function Index() {
               >
                 Save Product
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {editTarget && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-foreground/40 p-3 pt-[max(12px,env(safe-area-inset-top))] pb-[max(12px,env(safe-area-inset-bottom))]">
+          <div className="my-auto w-full max-w-sm rounded-3xl bg-background p-5 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-base font-bold">Edit Product</h2>
+              <button onClick={() => setEditTarget(null)} className="rounded-full bg-secondary p-2 text-secondary-foreground" aria-label="Close"><X className="h-4 w-4" /></button>
+            </div>
+            <div className="space-y-3 text-sm">
+              <label className="block text-xs font-semibold text-muted-foreground">Product name
+                <input value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="Product name" className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-3 text-sm text-foreground outline-none" />
+              </label>
+              <label className="block text-xs font-semibold text-muted-foreground">Category
+                <select value={editCategory} onChange={(e) => setEditCategory(e.target.value)} className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-3 text-sm text-foreground outline-none">
+                  {["Cheese", "Dairy", "Grocery", "Snacks", "Baking Supplies", "Packaging", "Store Supplies", "Frozen", "Others"].map((item) => <option key={item} value={item}>{item}</option>)}
+                </select>
+              </label>
+              <button onClick={saveProductEdits} disabled={!editName.trim()} className="w-full rounded-2xl bg-primary py-3.5 text-sm font-bold text-primary-foreground disabled:opacity-40">Save Changes</button>
             </div>
           </div>
         </div>
