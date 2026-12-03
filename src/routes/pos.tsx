@@ -1115,13 +1115,13 @@ function Index() {
                         {day.day} — {day.total} total
                       </p>
                     </div>
-                    <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
+                    <div className="grid grid-cols-6 gap-1 sm:gap-1.5">
                       {day.items.map(([name, qty]) => (
                         <div
                           key={name}
-                          className="flex min-h-24 min-w-0 flex-col items-center justify-between gap-2 rounded-lg border border-border bg-muted/50 px-1 py-3 text-center shadow-sm sm:px-2"
+                          className="flex min-h-20 min-w-0 flex-col items-center justify-between gap-1.5 rounded-lg border border-border bg-muted/50 px-0.5 py-2 text-center shadow-sm sm:px-1 sm:py-2.5"
                         >
-                          <p className="w-full min-w-0 whitespace-normal break-words [overflow-wrap:anywhere] text-[9px] leading-tight text-foreground sm:text-[11px] sm:leading-snug">
+                          <p className="w-full min-w-0 whitespace-normal break-words [overflow-wrap:anywhere] text-[8px] leading-tight text-foreground sm:text-[10px] sm:leading-snug">
                             {name}
                           </p>
                           <p className="text-xl font-extrabold tabular-nums">{qty}</p>
