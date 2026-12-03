@@ -25,7 +25,40 @@ export type HistoryEntry = {
   customerName: string;
   mop: string;
   items: HistoryItem[];
+  /** Discount actually applied to this sale. Absent on legacy records. */
+  discount?: number;
+  /** Net sales total after the applied discount. Absent on legacy records. */
+  total?: number;
 };
+
+function grossHistoryTotal(items: HistoryItem[]): number {
+  return items.reduce(
+    (sum, item) => sum + Math.max(0, Number(item.price) || 0) * itemQtyForSales(item.qty),
+    0,
+  );
+}
+
+function itemQtyForSales(qty: number): number {
+  const value = Number(qty);
+  return Number.isFinite(value) && value > 0 ? value : 1;
+}
+
+function serializeHistoryItems(entry: HistoryEntry) {
+  const gross = grossHistoryTotal(entry.items);
+  const discount = Math.max(0, Number(entry.discount) || 0);
+  const total = Number.isFinite(Number(entry.total))
+    ? Math.max(0, Number(entry.total))
+    : Math.max(0, gross - discount);
+
+  // Keep the JSONB column backwards-readable: legacy rows are arrays, while
+  // new rows use an envelope containing the line items and sales totals.
+  return {
+    version: 2,
+    lines: entry.items,
+    discount,
+    total,
+  };
+}
 
 /** Print history is kept for this many Manila calendar days, newest first. */
 export const HISTORY_RETENTION_DAYS = 7;
@@ -223,12 +256,18 @@ export async function syncAll(
     .lt("printed_at", cutoffIso);
   if (purgeError) console.error("history purge failed", purgeError);
 
-  const cloudHistoryAll: HistoryEntry[] = (cloudHistoryRows ?? []).map((row) => ({
-    id: row.id as string,
-    printedAt: row.printed_at as string,
-    customerName: (row.customer_name as string) || "—",
-    mop: (row.mop as string) || "—",
-    items: ((row.items as unknown[]) ?? []).map((raw) => {
+  const cloudHistoryAll: HistoryEntry[] = (cloudHistoryRows ?? []).map((row) => {
+    const rawPayload = row.items as unknown;
+    const payload =
+      rawPayload && !Array.isArray(rawPayload) && typeof rawPayload === "object"
+        ? (rawPayload as Record<string, unknown>)
+        : null;
+    const rawLines = Array.isArray(rawPayload)
+      ? rawPayload
+      : Array.isArray(payload?.["lines"])
+        ? (payload["lines"] as unknown[])
+        : [];
+    const items: HistoryItem[] = rawLines.map((raw) => {
       const item = (raw ?? {}) as Record<string, unknown>;
       return {
         id: String(item["id"] ?? ""),
@@ -236,8 +275,24 @@ export async function syncAll(
         price: Number(item["price"] ?? 0),
         qty: Number(item["qty"] ?? 1),
       };
-    }),
-  }));
+    });
+    const discount = Math.max(0, Number(payload?.["discount"] ?? 0) || 0);
+    const gross = grossHistoryTotal(items);
+    const storedTotal = payload?.["total"];
+    const total = storedTotal !== undefined && Number.isFinite(Number(storedTotal))
+      ? Math.max(0, Number(storedTotal))
+      : Math.max(0, gross - discount);
+
+    return {
+      id: row.id as string,
+      printedAt: row.printed_at as string,
+      customerName: (row.customer_name as string) || "—",
+      mop: (row.mop as string) || "—",
+      items,
+      discount,
+      total,
+    };
+  });
 
   const cloudHistory = pruneHistory(cloudHistoryAll);
 
@@ -254,7 +309,7 @@ export async function syncAll(
     printed_at: e.printedAt,
     customer_name: e.customerName,
     mop: e.mop,
-    items: e.items,
+    items: serializeHistoryItems(e),
   }));
   for (const part of chunk(historyRows, 50)) {
     const { error } = await supabase.from("print_history").upsert(part as never);
@@ -310,7 +365,7 @@ export async function pushHistoryEntries(
     printed_at: e.printedAt,
     customer_name: e.customerName,
     mop: e.mop,
-    items: e.items,
+    items: serializeHistoryItems(e),
   }));
   for (const part of chunk(rows, 50)) {
     const { error } = await supabase.from("print_history").upsert(part as never);
