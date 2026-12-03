@@ -106,6 +106,7 @@ export type Database = {
           id: string
           image: string | null
           name: string
+          platform_prices: Json
           price: number
           stock: number
           updated_at: string
@@ -119,6 +120,7 @@ export type Database = {
           id: string
           image?: string | null
           name: string
+          platform_prices?: Json
           price?: number
           stock?: number
           updated_at?: string
@@ -132,6 +134,7 @@ export type Database = {
           id?: string
           image?: string | null
           name?: string
+          platform_prices?: Json
           price?: number
           stock?: number
           updated_at?: string
