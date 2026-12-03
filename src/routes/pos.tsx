@@ -230,6 +230,7 @@ function Index() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyLimit, setHistoryLimit] = useState(60);
   const [summaryOpen, setSummaryOpen] = useState(false);
+  const [salesOpen, setSalesOpen] = useState(false);
   const [instantOpen, setInstantOpen] = useState(false);
   const [instantDay, setInstantDay] = useState<string | null>(null);
   const [showTotals, setShowTotals] = useState(false);
@@ -626,6 +627,9 @@ function Index() {
         customerName: data.customerName,
         mop: data.mop,
         items: data.items,
+        discount: Math.max(0, subtotal - total),
+        total,
+        salesTotalsRecorded: true,
       },
       ...h,
     ]);
@@ -782,6 +786,103 @@ function Index() {
     );
   }, [history]);
 
+  // Daily sales are calculated from recorded print-history line items.
+  // Legacy entries without saved discount metadata use their gross item total.
+  const dailySales = useMemo(() => {
+    const groups = new Map<
+      string,
+      {
+        items: Map<string, { name: string; price: number; qty: number; amount: number }>;
+        gross: number;
+        discount: number;
+        total: number;
+        receipts: number;
+        legacyReceipts: number;
+      }
+    >();
+
+    for (const entry of history) {
+      const day = manilaDay(entry.printedAt);
+      if (!day) continue;
+      let group = groups.get(day);
+      if (!group) {
+        group = {
+          items: new Map(),
+          gross: 0,
+          discount: 0,
+          total: 0,
+          receipts: 0,
+          legacyReceipts: 0,
+        };
+        groups.set(day, group);
+      }
+
+      let receiptGross = 0;
+      for (const item of entry.items) {
+        const name = (item.name || "Unknown").trim() || "Unknown";
+        const qty = itemQty(item.qty);
+        const price = Math.max(0, Number(item.price) || 0);
+        const amount = price * qty;
+        receiptGross += amount;
+
+        // Keep separate rows when the same product was sold at different prices.
+        const key = `${name.toLowerCase()}::${price.toFixed(2)}`;
+        const existing = group.items.get(key);
+        if (existing) {
+          existing.qty += qty;
+          existing.amount += amount;
+        } else {
+          group.items.set(key, { name, price, qty, amount });
+        }
+      }
+
+      const recordedDiscount = Math.max(0, Number(entry.discount) || 0);
+      const hasRecordedTotals = entry.salesTotalsRecorded === true;
+      const receiptNet = hasRecordedTotals && Number.isFinite(Number(entry.total))
+        ? Math.max(0, Number(entry.total))
+        : Math.max(0, receiptGross - recordedDiscount);
+
+      group.gross += receiptGross;
+      group.discount += recordedDiscount;
+      group.total += receiptNet;
+      group.receipts += 1;
+      if (!hasRecordedTotals) group.legacyReceipts += 1;
+    }
+
+    return Array.from(groups.entries())
+      .map(([day, group]) => ({
+        day,
+        items: Array.from(group.items.values()).sort((a, b) => b.amount - a.amount),
+        gross: group.gross,
+        discount: group.discount,
+        total: group.total,
+        receipts: group.receipts,
+        legacyReceipts: group.legacyReceipts,
+      }))
+      .sort((a, b) => (a.day < b.day ? 1 : -1));
+  }, [history]);
+
+  const todaySales = dailySales.find((day) => day.day === manilaToday())?.total ?? 0;
+
+  const downloadSalesCsv = () => {
+    const rows = ["Date,Item,Qty,Unit Price,Line Total,Daily Gross,Discount,Total Sales"];
+    for (const day of dailySales) {
+      for (const item of day.items) {
+        const safeName = item.name.replace(/"/g, '""');
+        rows.push(
+          `${day.day},"\${safeName}",${item.qty},${item.price.toFixed(2)},${item.amount.toFixed(2)},${day.gross.toFixed(2)},${day.discount.toFixed(2)},${day.total.toFixed(2)}`,
+        );
+      }
+    }
+    const blob = new Blob([rows.join("\\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `daily-sales-${manilaToday()}.csv`;
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   const newSale = () => {
     setReceipt(null);
     setCart([]);
@@ -824,6 +925,14 @@ function Index() {
           >
             <p className="text-[10px] opacity-80">Total items</p>
             <p className="text-sm font-bold tabular-nums">{todayItems}</p>
+          </button>
+          <button
+            onClick={() => setSalesOpen(true)}
+            aria-label="Total sales"
+            className="rounded-xl bg-primary-foreground/15 px-2.5 py-1.5 text-right"
+          >
+            <p className="text-[10px] opacity-80">Total Sales</p>
+            <p className="text-sm font-bold tabular-nums">{peso(todaySales)}</p>
           </button>
           <button
             onClick={() => setInstantOpen(true)}
@@ -1283,6 +1392,94 @@ function Index() {
             ) : (
               <p className="py-10 text-center text-sm text-muted-foreground">
                 No printed items yet.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Total sales by day modal */}
+      {salesOpen && (
+        <div className="fixed inset-0 z-40 overflow-y-auto bg-background p-3 sm:p-4">
+          <div className="mx-auto max-w-3xl">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold uppercase sm:text-xl">Total Sales</h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">Daily recorded items and sales totals</p>
+              </div>
+              <button
+                onClick={() => setSalesOpen(false)}
+                aria-label="Close"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-destructive text-destructive-foreground"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {dailySales.length ? (
+              <>
+                {dailySales.map((day) => (
+                  <section key={day.day} className="mb-5 overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+                    <div className="flex items-center justify-between gap-3 bg-foreground px-4 py-3 text-background">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <Calendar className="h-4 w-4 shrink-0 text-destructive" />
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-bold">{day.day}</p>
+                          <p className="text-[10px] opacity-75">{day.receipts} recorded receipts</p>
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="text-[10px] opacity-75">TOTAL SALES</p>
+                        <p className="text-base font-extrabold tabular-nums">{peso(day.total)}</p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2 p-3">
+                      {day.items.map((item, index) => (
+                        <div key={`${item.name}-${item.price}-${index}`} className="flex min-w-0 items-center justify-between gap-3 rounded-xl bg-muted/40 px-3 py-2.5">
+                          <div className="min-w-0 flex-1">
+                            <p className="break-words text-sm font-semibold text-foreground">{item.name}</p>
+                            <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
+                              {item.qty} × {peso(item.price)}
+                            </p>
+                          </div>
+                          <p className="shrink-0 text-sm font-bold tabular-nums">{peso(item.amount)}</p>
+                        </div>
+                      ))}
+
+                      <div className="mt-3 space-y-1 border-t border-border pt-3 text-sm">
+                        <div className="flex justify-between text-muted-foreground">
+                          <span>Gross item sales</span>
+                          <span className="tabular-nums">{peso(day.gross)}</span>
+                        </div>
+                        <div className="flex justify-between text-muted-foreground">
+                          <span>Recorded discounts</span>
+                          <span className="tabular-nums">−{peso(day.discount)}</span>
+                        </div>
+                        <div className="flex justify-between border-t border-border pt-2 font-extrabold text-foreground">
+                          <span>Net total sales</span>
+                          <span className="tabular-nums text-primary">{peso(day.total)}</span>
+                        </div>
+                        {day.legacyReceipts > 0 && (
+                          <p className="pt-1 text-[10px] leading-relaxed text-muted-foreground">
+                            {day.legacyReceipts} older receipt(s) do not contain saved discount details. Their totals are calculated from item price × quantity before discounts.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </section>
+                ))}
+                <button
+                  onClick={downloadSalesCsv}
+                  className="mb-5 w-full rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground"
+                >
+                  ⬇️ DOWNLOAD SALES CSV
+                </button>
+                <div className="h-16" />
+              </>
+            ) : (
+              <p className="py-10 text-center text-sm text-muted-foreground">
+                No sales recorded yet.
               </p>
             )}
           </div>
