@@ -92,6 +92,9 @@ const includesAny = (name: string, words: string[]) =>
 function classifyProductCategory(product: Product): string {
   const name = product.name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
+  // Explicit product override: Jersey PRINTED belongs in Cheese.
+  if (name === "jersey printed" || name === "jersey print") return "Cheese";
+
   // Prioritize specific terms before broad terms such as "cheese" or "milk".
   if (includesAny(name, ["bubble wrap", "food tray", "tray", "food container", "takeout", "take away", "packaging", "printed bag", "plastic bag", "paper bag", "cup", "lid", "cling wrap", "aluminum foil", "foil", "sticker label", "thermal paper"])) return "Food Packaging";
   if (includesAny(name, ["soap", "detergent", "dishwash", "fabric conditioner", "hand wash", "foaming hand", "tissue", "trash bag", "garbage bag", "cleaner", "bleach", "disinfectant", "sponge"])) return "Cleaning & Household";
