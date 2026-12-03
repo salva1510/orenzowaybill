@@ -18,6 +18,7 @@ export type Product = {
   priceTikTok?: number;
   priceShopee?: number;
   priceLazada?: number;
+  priceInstant?: number;
 };
 
 export type HistoryItem = { id: string; name: string; price: number; qty: number };
