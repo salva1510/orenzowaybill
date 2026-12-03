@@ -63,25 +63,25 @@
 
 :root {
   --radius: 0.9rem;
-  --background: oklch(0.98 0.008 150);
-  --foreground: oklch(0.24 0.03 155);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.24 0.03 155);
+  --background: oklch(0.975 0.018 88);
+  --foreground: oklch(0.22 0.035 155);
+  --card: oklch(0.995 0.008 88);
+  --card-foreground: oklch(0.22 0.035 155);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.24 0.03 155);
-  --primary: oklch(0.62 0.16 152);
-  --primary-foreground: oklch(0.99 0.01 150);
-  --secondary: oklch(0.95 0.03 150);
-  --secondary-foreground: oklch(0.35 0.07 152);
-  --muted: oklch(0.96 0.01 150);
-  --muted-foreground: oklch(0.55 0.02 155);
-  --accent: oklch(0.9 0.06 150);
-  --accent-foreground: oklch(0.3 0.07 152);
+  --primary: oklch(0.43 0.105 153);
+  --primary-foreground: oklch(0.985 0.012 88);
+  --secondary: oklch(0.94 0.025 145);
+  --secondary-foreground: oklch(0.32 0.07 153);
+  --muted: oklch(0.95 0.015 88);
+  --muted-foreground: oklch(0.49 0.025 150);
+  --accent: oklch(0.88 0.095 85);
+  --accent-foreground: oklch(0.32 0.075 70);
   --destructive: oklch(0.58 0.2 25);
   --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0.92 0.012 150);
-  --input: oklch(0.92 0.012 150);
-  --ring: oklch(0.62 0.16 152);
+  --border: oklch(0.89 0.022 90);
+  --input: oklch(0.89 0.022 90);
+  --ring: oklch(0.58 0.12 150);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -95,8 +95,8 @@
   --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
   --sidebar-border: oklch(0.929 0.013 255.508);
   --sidebar-ring: oklch(0.704 0.04 256.788);
-  --gradient-brand: linear-gradient(135deg, oklch(0.68 0.17 155), oklch(0.55 0.14 168));
-  --shadow-card: 0 1px 2px oklch(0.24 0.03 155 / 0.06), 0 8px 24px oklch(0.24 0.03 155 / 0.06);
+  --gradient-brand: linear-gradient(118deg, oklch(0.31 0.075 155) 0%, oklch(0.38 0.095 155) 52%, oklch(0.27 0.065 165) 100%);
+  --shadow-card: 0 2px 5px oklch(0.22 0.035 155 / 0.05), 0 14px 32px oklch(0.22 0.035 155 / 0.09);
 }
 
 
