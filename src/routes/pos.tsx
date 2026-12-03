@@ -187,6 +187,10 @@ function Index() {
   const [editTarget, setEditTarget] = useState<Product | null>(null);
   const [editName, setEditName] = useState("");
   const [editCategory, setEditCategory] = useState("Cheese");
+  const [editBasePrice, setEditBasePrice] = useState("");
+  const [editTikTokPrice, setEditTikTokPrice] = useState("");
+  const [editShopeePrice, setEditShopeePrice] = useState("");
+  const [editLazadaPrice, setEditLazadaPrice] = useState("");
   const [newName, setNewName] = useState("");
   const [newQuantity, setNewQuantity] = useState("");
   const [newPrice, setNewPrice] = useState("");
@@ -270,11 +274,25 @@ function Index() {
     setEditTarget(product);
     setEditName(product.name);
     setEditCategory(product.category || "Others");
+    setEditBasePrice(String(product.price ?? 0));
+    setEditTikTokPrice(product.priceTikTok == null ? "" : String(product.priceTikTok));
+    setEditShopeePrice(product.priceShopee == null ? "" : String(product.priceShopee));
+    setEditLazadaPrice(product.priceLazada == null ? "" : String(product.priceLazada));
   };
 
   const saveProductEdits = () => {
     if (!editTarget || !editName.trim()) return;
-    const updated = { ...editTarget, name: editName.trim(), category: editCategory };
+    const basePrice = Math.max(0, Number.parseFloat(editBasePrice.replace(/[^0-9.]/g, "")) || 0);
+    const parsePlatformPrice = (value: string) => value.trim() === "" ? undefined : Math.max(0, Number.parseFloat(value.replace(/[^0-9.]/g, "")) || 0);
+    const updated = {
+      ...editTarget,
+      name: editName.trim(),
+      category: editCategory,
+      price: basePrice,
+      priceTikTok: parsePlatformPrice(editTikTokPrice),
+      priceShopee: parsePlatformPrice(editShopeePrice),
+      priceLazada: parsePlatformPrice(editLazadaPrice),
+    };
     setProducts((items) => items.map((item) => item.id === editTarget.id ? updated : item));
     setCart((items) => items.map((item) => item.product.id === editTarget.id ? { ...item, product: updated } : item));
     setEditTarget(null);
@@ -1581,6 +1599,24 @@ function Index() {
                   {["Cheese", "Dairy", "Grocery", "Snacks", "Baking Supplies", "Packaging", "Store Supplies", "Frozen", "Others"].map((item) => <option key={item} value={item}>{item}</option>)}
                 </select>
               </label>
+              <div className="rounded-xl border border-border bg-card p-3">
+                <p className="mb-3 text-xs font-extrabold uppercase tracking-wide text-foreground">Product prices</p>
+                <div className="space-y-3">
+                  <label className="block text-xs font-semibold text-muted-foreground">Base Price
+                    <input value={editBasePrice} onChange={(e) => setEditBasePrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="Base price (₱)" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-3 text-sm text-foreground outline-none" />
+                  </label>
+                  <label className="block text-xs font-semibold text-muted-foreground">TikTok Shop Price
+                    <input value={editTikTokPrice} onChange={(e) => setEditTikTokPrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="TikTok price (₱)" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-3 text-sm text-foreground outline-none" />
+                  </label>
+                  <label className="block text-xs font-semibold text-muted-foreground">Shopee Price
+                    <input value={editShopeePrice} onChange={(e) => setEditShopeePrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="Shopee price (₱)" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-3 text-sm text-foreground outline-none" />
+                  </label>
+                  <label className="block text-xs font-semibold text-muted-foreground">Lazada Price
+                    <input value={editLazadaPrice} onChange={(e) => setEditLazadaPrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="Lazada price (₱)" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-3 text-sm text-foreground outline-none" />
+                  </label>
+                </div>
+                <p className="mt-2 text-[11px] text-muted-foreground">Leave a platform price blank to use the Base Price.</p>
+              </div>
               <button onClick={saveProductEdits} disabled={!editName.trim()} className="w-full rounded-2xl bg-primary py-3.5 text-sm font-bold text-primary-foreground disabled:opacity-40">Save Changes</button>
             </div>
           </div>
