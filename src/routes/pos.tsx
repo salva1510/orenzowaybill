@@ -556,8 +556,10 @@ function Index() {
   const prevProductsRef = useRef<Map<string, string>>(new Map());
   const syncedHistoryIdsRef = useRef<Set<string>>(new Set());
 
-  // First sync after sign-in: push this device's local data up, pull the
-  // account's data down. Device-local records are never discarded.
+  // First sync after sign-in: preserve and upload this device's local
+  // catalog while pulling the account's cloud catalog down. Never skip local
+  // products based on a device-local version flag: a newly signed-in device
+  // may be the only place where legacy products still exist.
   useEffect(() => {
     if (!user || syncingRef.current) return;
     if (lastSyncedUserIdRef.current === user.id) return;
