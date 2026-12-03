@@ -740,9 +740,9 @@ function Index() {
 
   return (
     <div className="min-h-screen bg-background pb-28">
-      <header className="sticky top-0 z-20 bg-brand-gradient px-4 pt-5 pb-4 text-primary-foreground">
+      <header className="sticky top-0 z-20 border-b border-amber-300/30 bg-brand-gradient px-4 pt-5 pb-4 text-primary-foreground shadow-[0_12px_32px_rgba(8,35,25,0.22)]">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary-foreground/20">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-amber-200/30 bg-white/10 text-amber-200 shadow-inner">
             <Store className="h-5 w-5" />
           </div>
           <div className="min-w-0 flex-1">
@@ -751,7 +751,7 @@ function Index() {
           </div>
           <button
             onClick={() => setAddOpen(true)}
-            className="flex shrink-0 items-center gap-2 rounded-full bg-primary-foreground/20 px-4 py-3 text-sm font-bold shadow-sm transition active:scale-95"
+            className="flex shrink-0 items-center gap-2 rounded-full border border-amber-200/60 bg-gradient-to-b from-amber-200 to-amber-400 px-5 py-3 text-sm font-extrabold text-emerald-950 shadow-[0_5px_18px_rgba(0,0,0,0.18)] transition hover:brightness-105 active:scale-95"
           >
             <Plus className="h-5 w-5" />
             <span>Add Product</span>
@@ -762,7 +762,7 @@ function Index() {
           {user && (
             <Link
               to="/orders"
-              className="flex min-h-[64px] items-center justify-center gap-2 rounded-2xl bg-primary-foreground/15 px-2 py-3 text-sm font-semibold"
+              className="flex min-h-[64px] items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.09] px-2 py-3 text-sm font-semibold shadow-inner backdrop-blur-sm"
             >
               <Package className="h-5 w-5" />
               Orders
@@ -777,7 +777,7 @@ function Index() {
           </button>
           <button
             onClick={() => setSummaryOpen(true)}
-            className="flex min-h-[64px] flex-col items-center justify-center rounded-2xl bg-primary-foreground/15 px-2 py-2"
+            className="flex min-h-[64px] flex-col items-center justify-center rounded-2xl border border-white/10 bg-white/[0.09] px-2 py-2 shadow-inner backdrop-blur-sm"
           >
             <span className="text-[11px] opacity-80">Total Items</span>
             <span className="text-base font-extrabold tabular-nums">{todayItems}</span>
@@ -805,7 +805,7 @@ function Index() {
           </button>
         </div>
 
-        <div className="mt-4 flex items-center gap-2 rounded-xl bg-card px-3 py-2.5 text-foreground shadow-card">
+        <div className="mt-4 flex items-center gap-3 rounded-2xl border border-white/15 bg-white px-4 py-3 text-foreground shadow-[0_8px_24px_rgba(0,0,0,0.14)]">
           <Search className="h-4 w-4 text-muted-foreground" />
           <input
             value={query}
@@ -817,15 +817,15 @@ function Index() {
       </header>
 
 
-      <nav className="flex gap-2 overflow-x-auto bg-background px-4 py-3">
+      <nav className="flex gap-2 overflow-x-auto border-b border-border/70 bg-background/95 px-4 py-3.5 shadow-[0_4px_14px_rgba(25,50,35,0.04)]">
         {categories.map((c) => (
           <button
             key={c}
             onClick={() => setCategory(c)}
             className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
               category === c
-                ? "border-transparent bg-primary text-primary-foreground"
-                : "border-border bg-card text-muted-foreground"
+                ? "border-emerald-950 bg-emerald-900 text-amber-100 shadow-md shadow-emerald-950/15"
+                : "border-border bg-white text-foreground/75 hover:border-amber-400 hover:text-emerald-900"
             }`}
           >
             {c}
@@ -835,9 +835,9 @@ function Index() {
 
       {favorites.length > 0 && (
         <section className="px-4 pb-3">
-          <div className="mb-2 flex items-center gap-1.5">
+          <div className="mb-3 flex items-center gap-2">
             <Star className="h-3.5 w-3.5 fill-primary text-primary" />
-            <h2 className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
+            <h2 className="text-[11px] font-extrabold tracking-[0.16em] text-emerald-950 uppercase">
               Favorites
             </h2>
           </div>
@@ -870,14 +870,14 @@ function Index() {
         </section>
       )}
 
-      <main className="grid grid-cols-2 gap-3 px-4 sm:grid-cols-3 lg:grid-cols-4">
+      <main className="grid grid-cols-2 gap-3.5 px-4 pb-8 pt-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
         {filtered.map((p) => {
           const inCart = cart.find((i) => i.product.id === p.id)?.qty ?? 0;
           return (
             <button
               key={p.id}
               onClick={() => addToCart(p)}
-              className="group relative flex min-w-0 flex-col overflow-hidden rounded-[1.4rem] border border-border/70 bg-gradient-to-b from-card via-card to-secondary/35 p-2.5 text-left shadow-[0_8px_24px_rgba(15,23,42,0.08)] ring-1 ring-white/60 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(15,23,42,0.13)] active:scale-[0.98] sm:p-3"
+              className="group relative flex min-w-0 flex-col overflow-hidden rounded-[1.4rem] border border-border/70 bg-gradient-to-b from-white via-white to-amber-50/70 p-2.5 text-left shadow-[0_10px_28px_rgba(30,48,35,0.10)] ring-1 ring-white/90 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(15,23,42,0.13)] active:scale-[0.98] sm:p-3"
             >
               <span
                 role="button"
@@ -916,7 +916,7 @@ function Index() {
                   {inCart}
                 </span>
               )}
-              <span className="relative mb-3 flex aspect-square w-full items-center justify-center overflow-hidden rounded-[1.1rem] bg-gradient-to-br from-secondary via-background to-primary/10 text-5xl ring-1 ring-border/60">
+              <span className="relative mb-3 flex aspect-square w-full items-center justify-center overflow-hidden rounded-[1.1rem] bg-gradient-to-br from-amber-50 via-white to-emerald-50 text-5xl ring-1 ring-border/60">
                 {p.image ? (
                   <img src={p.image} alt={p.name} className="h-full w-full object-contain p-2 transition-transform duration-300 group-hover:scale-[1.04]" />
                 ) : (
