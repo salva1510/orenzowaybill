@@ -1024,6 +1024,18 @@ function Index() {
     downloadExcelTable(rows, `total-items-all-days-${manilaToday()}.xls`);
   };
 
+  // Export the same daily sales figures shown in the Total Sales panel.
+  const downloadSalesCsv = () => {
+    const rows = [
+      ["Date", "Item", "Unit Price", "Qty", "Item Total"],
+      ...dailySales.flatMap((day) => day.items.map((item) => [
+        day.day, item.name, String(item.price), String(item.qty), String(item.amount),
+      ])),
+      ...dailySales.map((day) => [day.day, "NET TOTAL SALES", "", "", String(day.total)]),
+    ];
+    downloadExcelTable(rows, `total-sales-all-days-${manilaToday()}.xls`);
+  };
+
   const newSale = () => {
     setReceipt(null);
     setCart([]);
@@ -1269,28 +1281,9 @@ function Index() {
                   <ImagePlus className="h-3.5 w-3.5" />
                 </span>
               </span>
-              <div className="flex w-full min-w-0 items-start gap-1">
-                <span className={`line-clamp-2 min-h-[2.4rem] min-w-0 flex-1 whitespace-normal break-words [overflow-wrap:anywhere] border-t border-emerald-900/5 bg-gradient-to-r from-[#f1f8f1] via-white to-[#fff8e8] px-3 pt-3 text-[13px] leading-snug text-emerald-950 sm:text-sm ${p.nameBold === false ? "font-medium" : "font-extrabold"} ${p.nameHighlight === "yellow" ? "bg-yellow-100 text-yellow-950" : p.nameHighlight === "blue" ? "bg-blue-50 text-blue-950" : p.nameHighlight === "green" ? "bg-emerald-50 text-emerald-950" : ""}`}>
+              <div className="w-full min-w-0">
+                <span className={`line-clamp-2 min-h-[2.6rem] w-full min-w-0 whitespace-normal break-words [overflow-wrap:anywhere] border-t border-emerald-900/5 bg-gradient-to-r from-[#f1f8f1] via-white to-[#fff8e8] px-2 pt-2 text-[11px] leading-tight text-emerald-950 sm:px-3 sm:pt-3 sm:text-sm ${p.nameBold === false ? "font-medium" : "font-extrabold"} ${p.nameHighlight === "yellow" ? "bg-yellow-100 text-yellow-950" : p.nameHighlight === "blue" ? "bg-blue-50 text-blue-950" : p.nameHighlight === "green" ? "bg-emerald-50 text-emerald-950" : ""}`}>
                   {p.name}
-                </span>
-                <span
-                  role="button"
-                  tabIndex={0}
-                  title="Edit product name"
-                  aria-label={`Edit product name: ${p.name}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    openNameEditor(p);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.stopPropagation();
-                      openNameEditor(p);
-                    }
-                  }}
-                  className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground"
-                >
-                  <Pencil className="h-3 w-3" />
                 </span>
               </div>
               <span
@@ -1308,7 +1301,7 @@ function Index() {
                     openCategoryEditor(p);
                   }
                 }}
-                className="mt-1 inline-flex max-w-full self-start rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary"
+                className="mt-1 inline-flex min-h-6 max-w-full self-start rounded-full border border-primary/20 bg-primary/10 px-1.5 py-1 text-[9px] leading-tight font-bold text-primary sm:px-2 sm:text-[10px]"
               >
                 <span className="truncate">{classifyProductCategory(p)} · Edit</span>
               </span>
