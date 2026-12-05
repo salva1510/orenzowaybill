@@ -1225,30 +1225,7 @@ function Index() {
                   {p.name}
                 </span>
               </div>
-              <span
-                role="button"
-                tabIndex={0}
-                title="Tap to change category"
-                aria-label={`Change category for ${p.name}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  openCategoryEditor(p);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.stopPropagation();
-                    openCategoryEditor(p);
-                  }
-                }}
-                className="mt-1 flex min-h-7 w-full max-w-full items-center justify-center rounded-xl border border-primary/20 bg-primary/10 px-1.5 py-1 text-[9px] leading-tight font-bold text-primary sm:px-2 sm:text-[10px]"
-              >
-                <span className="whitespace-normal break-words text-center">{classifyProductCategory(p)}</span>
-              </span>
-              <span className="mt-auto flex w-full items-center justify-between gap-1 px-1.5 pb-2 pt-2 sm:gap-1.5 sm:px-3 sm:pb-3">
-                <span className="inline-flex min-w-0 items-center gap-1 rounded-full border border-emerald-200/80 bg-gradient-to-r from-emerald-100 to-teal-50 px-2.5 py-1.5 text-[9px] font-extrabold uppercase tracking-wider text-emerald-950 shadow-sm sm:text-[10px]">
-                  <Plus className="h-3 w-3 shrink-0" />
-                  <span className="truncate">Tap to add</span>
-                </span>
+              <span className="mt-auto flex w-full items-center justify-end px-2 pb-2 pt-2 sm:px-3 sm:pb-3">
                 <span
                   role="button"
                   tabIndex={0}
@@ -1264,27 +1241,9 @@ function Index() {
                       openNameEditor(p);
                     }
                   }}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-emerald-200 bg-white text-emerald-900 shadow-sm"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-emerald-200 bg-white text-emerald-900 shadow-sm"
                 >
                   <Pencil className="h-4 w-4" />
-                </span>
-                <span
-                  role="button"
-                  tabIndex={0}
-                  aria-label={p.favorite ? `Remove ${p.name} from favorites` : `Mark ${p.name} as favorite`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggleFavorite(p.id);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.stopPropagation();
-                      toggleFavorite(p.id);
-                    }
-                  }}
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition ${p.favorite ? "border-amber-300 bg-gradient-to-br from-amber-100 to-yellow-50 shadow-sm" : "border-emerald-950/10 bg-white"}`}
-                >
-                  <Star className={`h-3.5 w-3.5 ${p.favorite ? "fill-amber-400 text-amber-500" : "text-emerald-900/50"}`} />
                 </span>
               </span>
             </button>
