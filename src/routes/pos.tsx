@@ -1472,7 +1472,7 @@ function Index() {
                         aria-label={`Download CSV for ${day.day}`}
                       >
                         <Download className="h-3.5 w-3.5" />
-                        CSV
+                        EXCEL
                       </button>
                     </div>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
@@ -1525,7 +1525,7 @@ function Index() {
                   onClick={downloadSummaryCsv}
                   className="mt-1 w-full rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground"
                 >
-                  ⬇️ DOWNLOAD ALL DAYS CSV
+                  ⬇️ DOWNLOAD ALL DAYS EXCEL
                 </button>
                 <div className="h-20" />
               </>
