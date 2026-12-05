@@ -875,6 +875,40 @@ function Index() {
       .sort((a, b) => (a.day < b.day ? 1 : -1));
   }, [history]);
 
+  // Header totals for the current Manila calendar day.
+  const todayItems = useMemo(() => {
+    const today = manilaToday();
+    return history.reduce(
+      (sum, entry) =>
+        manilaDay(entry.printedAt) === today
+          ? sum + entry.items.reduce((itemSum, item) => itemSum + itemQty(item.qty), 0)
+          : sum,
+      0,
+    );
+  }, [history]);
+
+  const todaySales = useMemo(() => {
+    const today = manilaToday();
+    return history.reduce((sum, entry) => {
+      if (manilaDay(entry.printedAt) !== today) return sum;
+      const gross = entry.items.reduce(
+        (itemSum, item) => itemSum + Math.max(0, Number(item.price) || 0) * itemQty(item.qty),
+        0,
+      );
+      const total = entry.salesTotalsRecorded === true && Number.isFinite(Number(entry.total))
+        ? Math.max(0, Number(entry.total))
+        : Math.max(0, gross - Math.max(0, Number(entry.discount) || 0));
+      return sum + total;
+    }, 0);
+  }, [history]);
+
+  const todayInstant = useMemo(() => {
+    const today = manilaToday();
+    return history.filter(
+      (entry) => manilaDay(entry.printedAt) === today && entry.mop.trim().toLowerCase() === "instant",
+    ).length;
+  }, [history]);
+
   const downloadExcelTable = (rows: string[][], filename: string) => {
     const escapeHtml = (value: string) =>
       value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
