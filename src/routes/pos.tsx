@@ -882,7 +882,7 @@ function Index() {
       ...day.items.map(([name, qty]) => [day.day, name, String(qty)]),
       ["", "TOTAL ITEMS", String(day.total)],
     ];
-    const csv = "\\uFEFF" + rows.map((row) => row.map(escapeCsv).join(",")).join("\\r\\n");
+    const csv = "\uFEFF" + rows.map((row) => row.map(escapeCsv).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
     const a = document.createElement("a");
     a.href = url;
@@ -899,7 +899,7 @@ function Index() {
       ["Date", "Item", "Qty"],
       ...dailySummary.flatMap((day) => day.items.map(([name, qty]) => [day.day, name, String(qty)])),
     ];
-    const csv = "\\uFEFF" + rows.map((row) => row.map(escapeCsv).join(",")).join("\\r\\n");
+    const csv = "\uFEFF" + rows.map((row) => row.map(escapeCsv).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
     const a = document.createElement("a");
     a.href = url;
