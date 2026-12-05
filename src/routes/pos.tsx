@@ -875,6 +875,71 @@ function Index() {
       .sort((a, b) => (a.day < b.day ? 1 : -1));
   }, [history]);
 
+  // Sales analytics grouped by Manila calendar day.
+  const dailySales = useMemo(() => {
+    const groups = new Map<string, { receipts: number; items: Map<string, { name: string; price: number; qty: number; amount: number }>; gross: number; discount: number; total: number; legacyReceipts: number }>();
+    for (const entry of history) {
+      const day = manilaDay(entry.printedAt);
+      if (!day) continue;
+      let group = groups.get(day);
+      if (!group) {
+        group = { receipts: 0, items: new Map(), gross: 0, discount: 0, total: 0, legacyReceipts: 0 };
+        groups.set(day, group);
+      }
+      group.receipts += 1;
+      let receiptGross = 0;
+      for (const item of entry.items) {
+        const name = (item.name || "Unknown").trim();
+        const price = Math.max(0, Number(item.price) || 0);
+        const qty = itemQty(item.qty);
+        const amount = price * qty;
+        receiptGross += amount;
+        const key = `${name}::${price}`;
+        const previous = group.items.get(key);
+        group.items.set(key, { name, price, qty: (previous?.qty ?? 0) + qty, amount: (previous?.amount ?? 0) + amount });
+      }
+      const discount = entry.salesTotalsRecorded === true ? Math.max(0, Number(entry.discount) || 0) : 0;
+      const total = entry.salesTotalsRecorded === true && Number.isFinite(Number(entry.total))
+        ? Math.max(0, Number(entry.total))
+        : Math.max(0, receiptGross - discount);
+      group.gross += receiptGross;
+      group.discount += discount;
+      group.total += total;
+      if (entry.salesTotalsRecorded !== true) group.legacyReceipts += 1;
+    }
+    return Array.from(groups.entries()).map(([day, group]) => ({
+      day,
+      receipts: group.receipts,
+      items: Array.from(group.items.values()).sort((a, b) => b.amount - a.amount),
+      gross: group.gross,
+      discount: group.discount,
+      total: group.total,
+      legacyReceipts: group.legacyReceipts,
+    })).sort((a, b) => (a.day < b.day ? 1 : -1));
+  }, [history]);
+
+  // Instant payment/print totals grouped by day for the Instant detail panel.
+  const instantSummary = useMemo(() => {
+    const groups = new Map<string, Map<string, number>>();
+    for (const entry of history) {
+      if (entry.mop.trim().toLowerCase() !== "instant") continue;
+      const day = manilaDay(entry.printedAt);
+      if (!day) continue;
+      let items = groups.get(day);
+      if (!items) { items = new Map(); groups.set(day, items); }
+      for (const item of entry.items) {
+        const name = (item.name || "Unknown").trim();
+        if (name) items.set(name, (items.get(name) ?? 0) + itemQty(item.qty));
+      }
+    }
+    return Array.from(groups.entries()).map(([day, items]) => {
+      const list = Array.from(items.entries()).map(([name, qty]) => ({ name, qty }));
+      return { day, items: list, total: list.reduce((sum, item) => sum + item.qty, 0) };
+    }).sort((a, b) => (a.day < b.day ? 1 : -1));
+  }, [history]);
+
+  const instantCurrent = instantSummary.find((day) => day.day === instantDay) ?? instantSummary[0] ?? null;
+
   // Header totals for the current Manila calendar day.
   const todayItems = useMemo(() => {
     const today = manilaToday();
@@ -1113,7 +1178,7 @@ function Index() {
         </section>
       )}
 
-      <main className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,210px),1fr))] gap-3.5 px-4 pb-8 pt-2 sm:gap-4">
+      <main className="grid grid-cols-4 gap-2 px-2 pb-8 pt-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
         {filtered.map((p) => {
           const inCart = cart.find((i) => i.product.id === p.id)?.qty ?? 0;
           return (
@@ -1171,7 +1236,7 @@ function Index() {
               >
                 <Pencil className="h-3.5 w-3.5" />
               </span>
-              <span className="relative flex aspect-[5/4] w-full items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_18%_18%,rgba(255,255,255,0.95),transparent_35%),linear-gradient(135deg,#fce7bd_0%,#f7f2df_42%,#dceee2_100%)] text-4xl sm:text-5xl after:absolute after:inset-x-0 after:bottom-0 after:h-1 after:bg-gradient-to-r after:from-amber-300 after:via-emerald-500 after:to-teal-400">
+              <span className="relative flex aspect-square w-full items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_18%_18%,rgba(255,255,255,0.95),transparent_35%),linear-gradient(135deg,#fce7bd_0%,#f7f2df_42%,#dceee2_100%)] text-4xl sm:text-5xl after:absolute after:inset-x-0 after:bottom-0 after:h-1 after:bg-gradient-to-r after:from-amber-300 after:via-emerald-500 after:to-teal-400">
                 {p.image ? (
                   <img src={p.image} alt={p.name} className="h-full w-full object-contain p-2.5 drop-shadow-[0_7px_7px_rgba(20,40,25,0.12)] transition-transform duration-300 group-hover:scale-[1.07]" />
                 ) : (
@@ -1197,7 +1262,7 @@ function Index() {
                 </span>
               </span>
               <div className="flex w-full min-w-0 items-start gap-1">
-                <span className={`line-clamp-2 min-h-[2.8rem] min-w-0 flex-1 whitespace-normal break-words [overflow-wrap:anywhere] border-t border-emerald-900/5 bg-gradient-to-r from-[#f1f8f1] via-white to-[#fff8e8] px-3 pt-3 text-[13px] leading-snug text-emerald-950 sm:text-sm ${p.nameBold === false ? "font-medium" : "font-extrabold"} ${p.nameHighlight === "yellow" ? "bg-yellow-100 text-yellow-950" : p.nameHighlight === "blue" ? "bg-blue-50 text-blue-950" : p.nameHighlight === "green" ? "bg-emerald-50 text-emerald-950" : ""}`}>
+                <span className={`line-clamp-2 min-h-[2.4rem] min-w-0 flex-1 whitespace-normal break-words [overflow-wrap:anywhere] border-t border-emerald-900/5 bg-gradient-to-r from-[#f1f8f1] via-white to-[#fff8e8] px-3 pt-3 text-[13px] leading-snug text-emerald-950 sm:text-sm ${p.nameBold === false ? "font-medium" : "font-extrabold"} ${p.nameHighlight === "yellow" ? "bg-yellow-100 text-yellow-950" : p.nameHighlight === "blue" ? "bg-blue-50 text-blue-950" : p.nameHighlight === "green" ? "bg-emerald-50 text-emerald-950" : ""}`}>
                   {p.name}
                 </span>
                 <span
@@ -1239,7 +1304,7 @@ function Index() {
               >
                 <span className="truncate">{classifyProductCategory(p)} · Edit</span>
               </span>
-              <span className="mt-auto flex w-full items-center justify-between gap-1.5 px-3 pb-3 pt-2">
+              <span className="mt-auto flex w-full items-center justify-between gap-1 px-1.5 pb-2 pt-2 sm:gap-1.5 sm:px-3 sm:pb-3">
                 <span className="inline-flex min-w-0 items-center gap-1 rounded-full border border-emerald-200/80 bg-gradient-to-r from-emerald-100 to-teal-50 px-2.5 py-1.5 text-[9px] font-extrabold uppercase tracking-wider text-emerald-950 shadow-sm sm:text-[10px]">
                   <Plus className="h-3 w-3 shrink-0" />
                   <span className="truncate">Tap to add</span>
