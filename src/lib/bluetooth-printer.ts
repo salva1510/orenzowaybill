@@ -29,19 +29,11 @@ export function connectedPrinterName() {
   return device?.gatt?.connected ? (device.name ?? "Printer") : null;
 }
 
-export async function connectPrinter() {
-  if (!isBluetoothSupported()) {
-    throw new Error(
-      "Bluetooth printing is not supported on iOS/Safari. Use 'Other printer' for AirPrint or share the receipt.",
-    );
-  }
-  const nav = navigator as any;
-  device = await nav.bluetooth.requestDevice({
-    acceptAllDevices: true,
-    optionalServices: SERVICES,
-  });
-  const server = await device!.gatt!.connect();
+async function discoverWritableCharacteristic() {
+  if (!device?.gatt) throw new Error("Select and connect your Bluetooth printer.");
+  const server = device.gatt.connected ? device.gatt : await device.gatt.connect();
   const services = await server.getPrimaryServices();
+  characteristic = null;
   for (const service of services) {
     const chars = await service.getCharacteristics();
     const writable = chars.find(
@@ -52,8 +44,36 @@ export async function connectPrinter() {
       break;
     }
   }
-  if (!characteristic) throw new Error("No printer service found on this device.");
-  return device!.name ?? "Printer";
+  if (!characteristic) throw new Error("No writable printer service found. Check that the printer is on and paired.");
+  return device.name ?? "Printer";
+}
+
+export async function connectPrinter() {
+  if (!isBluetoothSupported()) {
+    throw new Error(
+      "Bluetooth printing is not supported on iOS/Safari. Use 'Other printer' for AirPrint or share the receipt.",
+    );
+  }
+  // Reuse the paired printer when possible instead of asking the user to pair every time.
+  if (device?.gatt) {
+    try {
+      await discoverWritableCharacteristic();
+      return device.name ?? "Printer";
+    } catch {
+      characteristic = null;
+      device = null;
+    }
+  }
+  const nav = navigator as any;
+  device = await nav.bluetooth.requestDevice({
+    acceptAllDevices: true,
+    optionalServices: SERVICES,
+  });
+  device.addEventListener?.("gattserverdisconnected", () => {
+    characteristic = null;
+  });
+  await discoverWritableCharacteristic();
+  return device.name ?? "Printer";
 }
 
 export function disconnectPrinter() {
@@ -63,16 +83,35 @@ export function disconnectPrinter() {
 }
 
 async function write(bytes: Uint8Array) {
-  if (!characteristic) throw new Error("No printer connected.");
-  const CHUNK = 180;
+  // Small chunks and a longer pause are more reliable on inexpensive thermal printers.
+  const CHUNK = 80;
   for (let i = 0; i < bytes.length; i += CHUNK) {
     const chunk = bytes.slice(i, i + CHUNK);
-    if (characteristic.writeValueWithoutResponse) {
-      await characteristic.writeValueWithoutResponse(chunk);
-    } else {
-      await characteristic.writeValue(chunk);
+    let attempt = 0;
+    while (true) {
+      try {
+        if (!device?.gatt?.connected || !characteristic) {
+          await discoverWritableCharacteristic();
+        }
+        if (characteristic.properties.writeWithoutResponse && characteristic.writeValueWithoutResponse) {
+          await characteristic.writeValueWithoutResponse(chunk);
+        } else if (characteristic.writeValueWithResponse) {
+          await characteristic.writeValueWithResponse(chunk);
+        } else {
+          await characteristic.writeValue(chunk);
+        }
+        break;
+      } catch (error) {
+        characteristic = null;
+        if (attempt++ >= 1 || !device?.gatt) {
+          throw new Error("Naputol ang Bluetooth connection habang nagpi-print. I-on ang printer at subukan ulit.");
+        }
+        // Resume at the failed chunk after reconnecting; do not resend the whole receipt.
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        await discoverWritableCharacteristic();
+      }
     }
-    await new Promise((r) => setTimeout(r, 20));
+    await new Promise((resolve) => setTimeout(resolve, 45));
   }
 }
 
@@ -201,7 +240,13 @@ export function buildReceiptBytes(data: ReceiptData) {
 }
 
 export async function printReceiptViaBluetooth(data: ReceiptData) {
-  if (!characteristic) await connectPrinter();
+  if (!device || !device.gatt?.connected || !characteristic) {
+    if (device?.gatt) {
+      await discoverWritableCharacteristic();
+    } else {
+      await connectPrinter();
+    }
+  }
   const body = buildReceiptBytes(data);
   const init = new Uint8Array([0x1b, 0x40, 0x1b, 0x61, 0x00]); // reset + left align
   const feedCut = new Uint8Array([0x0a, 0x0a, 0x0a, 0x1d, 0x56, 0x42, 0x00]);
