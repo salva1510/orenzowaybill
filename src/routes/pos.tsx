@@ -1207,82 +1207,33 @@ function Index() {
               onClick={() => addToCart(p)}
               className="group relative flex min-w-0 flex-col overflow-hidden rounded-[1.25rem] border border-emerald-900/10 bg-gradient-to-b from-white via-white to-[#f0f8f1] text-left shadow-[0_7px_20px_rgba(20,55,38,0.10)] ring-1 ring-white transition-all duration-200 hover:-translate-y-1 hover:border-amber-400/70 hover:shadow-[0_12px_26px_rgba(20,55,38,0.14)] active:scale-[0.98]"
             >
-              <span
-                role="button"
-                tabIndex={0}
-                aria-label={`Delete ${p.name}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setPinInput("");
-                  setPinError(false);
-                  setDeleteTarget(p);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.stopPropagation();
-                    setPinInput("");
-                    setPinError(false);
-                    setDeleteTarget(p);
-                  }
-                }}
-                className="absolute left-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-white/70 bg-white/90 text-muted-foreground shadow-lg backdrop-blur-md transition hover:bg-white"
-              >
-                <Trash2 className="h-4 w-4" />
-              </span>
               {inCart > 0 && (
                 <span className="absolute top-2 right-2 z-10 flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground tabular-nums">
                   {inCart}
                 </span>
               )}
-              <span
-                role="button"
-                tabIndex={0}
-                aria-label={`Edit category for ${p.name}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setCategoryEditTarget(p);
-                  setCategoryEditValue(p.category || "Others");
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setCategoryEditTarget(p);
-                    setCategoryEditValue(p.category || "Others");
-                  }
-                }}
-                className="absolute top-10 right-2 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-background/90 text-muted-foreground shadow-card"
-                title="Edit category"
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </span>
               <span className="relative flex aspect-square w-full items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_18%_18%,rgba(255,255,255,0.95),transparent_35%),linear-gradient(135deg,#fce7bd_0%,#f7f2df_42%,#dceee2_100%)] text-4xl sm:text-5xl after:absolute after:inset-x-0 after:bottom-0 after:h-1 after:bg-gradient-to-r after:from-amber-300 after:via-emerald-500 after:to-teal-400">
                 {p.image ? (
                   <img src={p.image} alt={p.name} className="h-full w-full object-contain p-2.5 drop-shadow-[0_7px_7px_rgba(20,40,25,0.12)] transition-transform duration-300 group-hover:scale-[1.07]" />
                 ) : (
                   p.emoji || "🧀"
                 )}
-                <span
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`Change image for ${p.name}`}
+
+                <button
+                  type="button"
+                  aria-label={`Edit ${p.name}`}
+                  title="Edit product"
                   onClick={(e) => {
                     e.stopPropagation();
-                    pickProductImage(p.id);
+                    openNameEditor(p);
                   }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.stopPropagation();
-                      pickProductImage(p.id);
-                    }
-                  }}
-                  className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full border border-white/70 bg-white/90 text-muted-foreground shadow-md backdrop-blur-md transition hover:bg-white"
+                  className="absolute right-2 top-2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/80 bg-white/95 text-emerald-950 shadow-lg"
                 >
-                  <ImagePlus className="h-3.5 w-3.5" />
-                </span>
+                  <Pencil className="h-4 w-4" />
+                </button>
               </span>
               <div className="w-full min-w-0">
-                <span className={`line-clamp-2 min-h-[2.6rem] w-full min-w-0 whitespace-normal break-words [overflow-wrap:anywhere] border-t border-emerald-900/5 bg-gradient-to-r from-[#f1f8f1] via-white to-[#fff8e8] px-2 pt-2 text-[11px] leading-tight text-emerald-950 sm:px-3 sm:pt-3 sm:text-sm ${p.nameBold === false ? "font-medium" : "font-extrabold"} ${p.nameHighlight === "yellow" ? "bg-yellow-100 text-yellow-950" : p.nameHighlight === "blue" ? "bg-blue-50 text-blue-950" : p.nameHighlight === "green" ? "bg-emerald-50 text-emerald-950" : ""}`}>
+                <span className={`line-clamp-3 min-h-[3.2rem] w-full min-w-0 whitespace-normal break-words [overflow-wrap:anywhere] border-t border-emerald-900/5 bg-gradient-to-r from-[#f1f8f1] via-white to-[#fff8e8] px-2 pt-2 text-[11px] leading-tight text-emerald-950 sm:px-3 sm:pt-3 sm:text-sm ${p.nameBold === false ? "font-medium" : "font-extrabold"} ${p.nameHighlight === "yellow" ? "bg-yellow-100 text-yellow-950" : p.nameHighlight === "blue" ? "bg-blue-50 text-blue-950" : p.nameHighlight === "green" ? "bg-emerald-50 text-emerald-950" : ""}`}>
                   {p.name}
                 </span>
               </div>
@@ -1301,9 +1252,9 @@ function Index() {
                     openCategoryEditor(p);
                   }
                 }}
-                className="mt-1 inline-flex min-h-6 max-w-full self-start rounded-full border border-primary/20 bg-primary/10 px-1.5 py-1 text-[9px] leading-tight font-bold text-primary sm:px-2 sm:text-[10px]"
+                className="mt-1 flex min-h-7 w-full max-w-full items-center justify-center rounded-xl border border-primary/20 bg-primary/10 px-1.5 py-1 text-[9px] leading-tight font-bold text-primary sm:px-2 sm:text-[10px]"
               >
-                <span className="truncate">{classifyProductCategory(p)} · Edit</span>
+                <span className="whitespace-normal break-words text-center">{classifyProductCategory(p)}</span>
               </span>
               <span className="mt-auto flex w-full items-center justify-between gap-1 px-1.5 pb-2 pt-2 sm:gap-1.5 sm:px-3 sm:pb-3">
                 <span className="inline-flex min-w-0 items-center gap-1 rounded-full border border-emerald-200/80 bg-gradient-to-r from-emerald-100 to-teal-50 px-2.5 py-1.5 text-[9px] font-extrabold uppercase tracking-wider text-emerald-950 shadow-sm sm:text-[10px]">
@@ -2174,6 +2125,27 @@ function Index() {
                 aria-label="Close"
               >
                 <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mb-4 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => pickProductImage(nameEditProduct.id)}
+                className="rounded-xl border border-emerald-900/15 bg-emerald-50 px-3 py-2.5 text-xs font-bold text-emerald-950"
+              >
+                <ImagePlus className="mr-1 inline h-4 w-4" /> Change image
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPinInput("");
+                  setPinError(false);
+                  setDeleteTarget(nameEditProduct);
+                  setNameEditProduct(null);
+                }}
+                className="rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-bold text-red-700"
+              >
+                <Trash2 className="mr-1 inline h-4 w-4" /> Delete product
               </button>
             </div>
             <label className="mb-2 block text-xs font-semibold text-muted-foreground">Product name</label>
