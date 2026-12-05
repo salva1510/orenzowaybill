@@ -27,6 +27,8 @@ export type HistoryItem = { id: string; name: string; price: number; qty: number
 export type HistoryEntry = {
   id: string;
   printedAt: string; // ISO timestamp
+  /** Device-local staff name captured when the print/sale was prepared. */
+  preparedBy?: string;
   customerName: string;
   mop: string;
   items: HistoryItem[];
