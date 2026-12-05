@@ -70,6 +70,7 @@ function serializeHistoryItems(entry: HistoryEntry) {
             version: entry.salesTotalsRecorded === true ? 2 : 1,
             discount,
             total,
+            preparedBy: entry.preparedBy ?? null,
           },
         }
       : item,
@@ -318,6 +319,10 @@ export async function syncAll(
       customerName: (row.customer_name as string) || "—",
       mop: (row.mop as string) || "—",
       items,
+      preparedBy:
+        typeof salesMeta?.["preparedBy"] === "string"
+          ? (salesMeta["preparedBy"] as string)
+          : undefined,
       discount,
       total,
       salesTotalsRecorded: salesMeta?.["version"] === 2,
