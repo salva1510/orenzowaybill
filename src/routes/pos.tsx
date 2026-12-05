@@ -302,6 +302,42 @@ function Index() {
   const [editLazadaPrice, setEditLazadaPrice] = useState("");
   const [editInstantPrice, setEditInstantPrice] = useState("");
   const [salesPlatform, setSalesPlatform] = useState<SalesPlatform>("base");
+
+  // Lock the document itself while the product editor is open. On mobile,
+  // overflow-hidden alone can still allow the page behind a fixed modal to move.
+  useEffect(() => {
+    if (!nameEditProduct) return;
+    const scrollY = window.scrollY;
+    const body = document.body;
+    const html = document.documentElement;
+    const previousBody = {
+      position: body.style.position,
+      top: body.style.top,
+      left: body.style.left,
+      right: body.style.right,
+      width: body.style.width,
+      overflow: body.style.overflow,
+    };
+    const previousHtmlOverflow = html.style.overflow;
+    body.style.position = "fixed";
+    body.style.top = `-${scrollY}px`;
+    body.style.left = "0";
+    body.style.right = "0";
+    body.style.width = "100%";
+    body.style.overflow = "hidden";
+    html.style.overflow = "hidden";
+    return () => {
+      body.style.position = previousBody.position;
+      body.style.top = previousBody.top;
+      body.style.left = previousBody.left;
+      body.style.right = previousBody.right;
+      body.style.width = previousBody.width;
+      body.style.overflow = previousBody.overflow;
+      html.style.overflow = previousHtmlOverflow;
+      window.scrollTo(0, scrollY);
+    };
+  }, [nameEditProduct]);
+
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
   }, [products]);
