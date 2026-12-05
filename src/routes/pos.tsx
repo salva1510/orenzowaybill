@@ -1788,7 +1788,7 @@ function Index() {
                   </div>
                   {instantCurrent.items.length ? (
                     <div className="divide-y divide-emerald-900/10">
-                      {instantCurrent.items.map((item) => (
+                      {[...instantCurrent.items].sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name)).map((item) => (
                         <div key={item.name} className="flex items-center justify-between gap-3 px-4 py-3 transition hover:bg-emerald-50/70">
                           <span className="min-w-0 break-words text-sm font-semibold leading-snug text-emerald-950">{item.name}</span>
                           <span className="shrink-0 rounded-full border border-emerald-200 bg-gradient-to-r from-emerald-100 to-amber-50 px-3 py-1.5 text-xs font-black tabular-nums text-emerald-950 shadow-sm">×{item.qty}</span>
