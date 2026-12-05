@@ -30,29 +30,58 @@ export function connectedPrinterName() {
 }
 
 async function discoverWritableCharacteristic() {
-  if (!device?.gatt) throw new Error("Select and connect your Bluetooth printer.");
+  if (!device?.gatt) throw new Error("Piliin muna ang VOZY P50 sa Bluetooth printer list.");
   const server = device.gatt.connected ? device.gatt : await device.gatt.connect();
   const services = await server.getPrimaryServices();
   characteristic = null;
+
+  // VOZY P50-compatible BLE boards commonly expose FF00/FF02 as the print channel.
+  // Prefer known TX characteristics before falling back to another writable endpoint.
+  const preferredTx = [
+    "0000ff02-0000-1000-8000-00805f9b34fb",
+    "49535343-8841-43f4-a8d4-ecbe34729bb3",
+  ];
   for (const service of services) {
     const chars = await service.getCharacteristics();
-    const writable = chars.find(
-      (c: any) => c.properties.write || c.properties.writeWithoutResponse,
+    const preferred = chars.find(
+      (c: any) =>
+        preferredTx.includes(String(c.uuid).toLowerCase()) &&
+        (c.properties.write || c.properties.writeWithoutResponse),
     );
-    if (writable) {
-      characteristic = writable;
+    if (preferred) {
+      characteristic = preferred;
       break;
     }
   }
-  if (!characteristic) throw new Error("No writable printer service found. Check that the printer is on and paired.");
+
+  // Keep support for other ESC/POS BLE printer variants.
+  if (!characteristic) {
+    for (const service of services) {
+      const chars = await service.getCharacteristics();
+      const writable = chars.find(
+        (c: any) => c.properties.write || c.properties.writeWithoutResponse,
+      );
+      if (writable) {
+        characteristic = writable;
+        break;
+      }
+    }
+  }
+
+  if (!characteristic) {
+    throw new Error("Walang writable Bluetooth print channel. I-check kung naka-on at naka-pair ang VOZY P50.");
+  }
   return device.name ?? "Printer";
 }
 
 export async function connectPrinter() {
   if (!isBluetoothSupported()) {
     throw new Error(
-      "Bluetooth printing is not supported on iOS/Safari. Use 'Other printer' for AirPrint or share the receipt.",
+      "Hindi supported ang Web Bluetooth sa browser na ito. Gumamit ng Chrome sa Android o Chrome/Edge sa Windows, at buksan ang POS gamit ang HTTPS.",
     );
+  }
+  if (typeof window !== "undefined" && !window.isSecureContext) {
+    throw new Error("Kailangan buksan ang Orenzo POS gamit ang secure HTTPS connection para gumana ang Bluetooth.");
   }
   // Reuse the paired printer when possible instead of asking the user to pair every time.
   if (device?.gatt) {
@@ -84,7 +113,7 @@ export function disconnectPrinter() {
 
 async function write(bytes: Uint8Array) {
   // Small chunks and a longer pause are more reliable on inexpensive thermal printers.
-  const CHUNK = 80;
+  // Default BLE ATT MTU allows 20 bytes of payload; small chunks avoid GATT length errors.\n  const CHUNK = 20;
   for (let i = 0; i < bytes.length; i += CHUNK) {
     const chunk = bytes.slice(i, i + CHUNK);
     let attempt = 0;
@@ -111,7 +140,7 @@ async function write(bytes: Uint8Array) {
         await discoverWritableCharacteristic();
       }
     }
-    await new Promise((resolve) => setTimeout(resolve, 45));
+    await new Promise((resolve) => setTimeout(resolve, 30));
   }
 }
 
