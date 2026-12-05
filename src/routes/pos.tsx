@@ -2074,8 +2074,8 @@ function Index() {
       )}
 
       {nameEditProduct && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-4">
-          <div className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-3xl bg-background p-5 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden overscroll-none bg-foreground/40 p-3 sm:p-4">
+          <div className="my-auto max-h-[min(90dvh,90vh)] w-full max-w-sm touch-pan-y overflow-y-auto overscroll-contain rounded-3xl bg-background p-5 shadow-2xl [webkit-overflow-scrolling:touch]">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="text-base font-bold">Edit Product</h2>
