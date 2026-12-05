@@ -1219,18 +1219,6 @@ function Index() {
                   p.emoji || "🧀"
                 )}
 
-                <button
-                  type="button"
-                  aria-label={`Edit ${p.name}`}
-                  title="Edit product"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    openNameEditor(p);
-                  }}
-                  className="absolute right-2 top-2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/80 bg-white/95 text-emerald-950 shadow-lg"
-                >
-                  <Pencil className="h-4 w-4" />
-                </button>
               </span>
               <div className="w-full min-w-0">
                 <span className={`line-clamp-3 min-h-[3.2rem] w-full min-w-0 whitespace-normal break-words [overflow-wrap:anywhere] border-t border-emerald-900/5 bg-gradient-to-r from-[#f1f8f1] via-white to-[#fff8e8] px-2 pt-2 text-[11px] leading-tight text-emerald-950 sm:px-3 sm:pt-3 sm:text-sm ${p.nameBold === false ? "font-medium" : "font-extrabold"} ${p.nameHighlight === "yellow" ? "bg-yellow-100 text-yellow-950" : p.nameHighlight === "blue" ? "bg-blue-50 text-blue-950" : p.nameHighlight === "green" ? "bg-emerald-50 text-emerald-950" : ""}`}>
@@ -1260,6 +1248,25 @@ function Index() {
                 <span className="inline-flex min-w-0 items-center gap-1 rounded-full border border-emerald-200/80 bg-gradient-to-r from-emerald-100 to-teal-50 px-2.5 py-1.5 text-[9px] font-extrabold uppercase tracking-wider text-emerald-950 shadow-sm sm:text-[10px]">
                   <Plus className="h-3 w-3 shrink-0" />
                   <span className="truncate">Tap to add</span>
+                </span>
+                <span
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Edit ${p.name}`}
+                  title="Edit product"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openNameEditor(p);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.stopPropagation();
+                      openNameEditor(p);
+                    }
+                  }}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-emerald-200 bg-white text-emerald-900 shadow-sm"
+                >
+                  <Pencil className="h-4 w-4" />
                 </span>
                 <span
                   role="button"
