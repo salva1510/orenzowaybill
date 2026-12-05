@@ -14,6 +14,7 @@ import {
   History,
   Star,
   Calendar,
+  Download,
   ChevronLeft,
   ChevronRight,
   Zap,
