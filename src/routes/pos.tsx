@@ -345,6 +345,7 @@ function Index() {
       {
         id: newId(),
         printedAt: new Date().toISOString(),
+        preparedBy: devicePrintName.trim() || "Unassigned device",
         customerName: "Manual Sale",
         mop: "Manual Sale",
         items: [saleItem],
@@ -554,6 +555,7 @@ function Index() {
   const user = useAuthUser();
   const [accountOpen, setAccountOpen] = useState(false);
   const [profileName, setProfileName] = useState("");
+  const [devicePrintName, setDevicePrintName] = useState(() => localStorage.getItem("orenzo-device-print-name") || "");
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileSaved, setProfileSaved] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -667,14 +669,14 @@ function Index() {
   }, [user, history]);
 
   const saveName = async () => {
-    if (!user) return;
+    const cleanName = devicePrintName.trim();
+    if (!cleanName) return;
     setSavingProfile(true);
     try {
-      await saveProfileName(user.id, profileName);
+      localStorage.setItem("orenzo-device-print-name", cleanName);
+      setDevicePrintName(cleanName);
       setProfileSaved(true);
       setTimeout(() => setProfileSaved(false), 1500);
-    } catch (err) {
-      console.error(err);
     } finally {
       setSavingProfile(false);
     }
@@ -757,6 +759,7 @@ function Index() {
       {
         id: newId(),
         printedAt: new Date().toISOString(),
+        preparedBy: devicePrintName.trim() || "Unassigned device",
         customerName: data.customerName,
         mop: data.mop,
         items: data.items,
@@ -1979,6 +1982,7 @@ function Index() {
                           <p className="text-xs text-muted-foreground">
                             {timeLabel(entry.printedAt)} · MOP: {entry.mop}
                           </p>
+                          <p className="mt-1 text-xs font-semibold text-emerald-800">Prepared by: {entry.preparedBy || "Not recorded (old print)"}</p>
                         </div>
                         <button
                           onClick={() => {
@@ -2436,9 +2440,9 @@ function Index() {
                   <label className="mt-3 block text-xs font-semibold text-muted-foreground">
                     Name
                     <input
-                      value={profileName}
-                      onChange={(e) => setProfileName(e.target.value)}
-                      placeholder="Your name"
+                      value={devicePrintName}
+                      onChange={(e) => setDevicePrintName(e.target.value)}
+                      placeholder="Name for this device"
                       className="mt-1.5 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground"
                     />
                   </label>
@@ -2451,7 +2455,7 @@ function Index() {
                   </button>
                 </div>
                 <p className="text-center text-xs text-muted-foreground">
-                  Your products and print history are saved to this account.
+                  This name is saved on this device and recorded in Admin Print History.
                 </p>
                 <button
                   onClick={handleSignOut}
