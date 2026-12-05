@@ -229,13 +229,14 @@ const readImageFile = (file: File): Promise<string> =>
 
 type CartItem = { product: Product; qty: number };
 
-type SalesPlatform = "base" | "tiktok" | "shopee" | "lazada";
+type SalesPlatform = "base" | "tiktok" | "shopee" | "lazada" | "instant";
 
 const SALES_PLATFORMS: { id: SalesPlatform; label: string }[] = [
   { id: "base", label: "Base Price" },
   { id: "tiktok", label: "TikTok" },
   { id: "shopee", label: "Shopee" },
   { id: "lazada", label: "Lazada" },
+  { id: "instant", label: "Instant" },
 ];
 
 const parseOptionalPrice = (value: string): number | undefined => {
@@ -273,6 +274,7 @@ function Index() {
   const [newTiktokPrice, setNewTiktokPrice] = useState("");
   const [newShopeePrice, setNewShopeePrice] = useState("");
   const [newLazadaPrice, setNewLazadaPrice] = useState("");
+  const [newInstantPrice, setNewInstantPrice] = useState("");
   const [newProductCategory, setNewProductCategory] = useState("Cheese");
   const [nameBold, setNameBold] = useState(true);
   const [nameSize, setNameSize] = useState("base");
@@ -298,6 +300,7 @@ function Index() {
   const [editTiktokPrice, setEditTiktokPrice] = useState("");
   const [editShopeePrice, setEditShopeePrice] = useState("");
   const [editLazadaPrice, setEditLazadaPrice] = useState("");
+  const [editInstantPrice, setEditInstantPrice] = useState("");
   const [salesPlatform, setSalesPlatform] = useState<SalesPlatform>("base");
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
@@ -367,6 +370,7 @@ function Index() {
       tiktok: parseOptionalPrice(newTiktokPrice),
       shopee: parseOptionalPrice(newShopeePrice),
       lazada: parseOptionalPrice(newLazadaPrice),
+      instant: parseOptionalPrice(newInstantPrice),
     };
     setProducts((ps) => [
       ...ps,
@@ -391,6 +395,7 @@ function Index() {
     setNewTiktokPrice("");
     setNewShopeePrice("");
     setNewLazadaPrice("");
+    setNewInstantPrice("");
     setNewProductCategory("Cheese");
     setNameBold(true); setNameSize("base"); setNameHighlight("none");
     setPriceBold(true); setPriceSize("lg"); setPriceHighlight("none");
@@ -443,6 +448,7 @@ function Index() {
     setEditTiktokPrice(product.platformPrices?.tiktok === undefined ? "" : String(product.platformPrices.tiktok));
     setEditShopeePrice(product.platformPrices?.shopee === undefined ? "" : String(product.platformPrices.shopee));
     setEditLazadaPrice(product.platformPrices?.lazada === undefined ? "" : String(product.platformPrices.lazada));
+    setEditInstantPrice(product.platformPrices?.instant === undefined ? "" : String(product.platformPrices.instant));
   };
 
   const saveProductName = () => {
@@ -456,6 +462,7 @@ function Index() {
       tiktok: parseOptionalPrice(editTiktokPrice),
       shopee: parseOptionalPrice(editShopeePrice),
       lazada: parseOptionalPrice(editLazadaPrice),
+      instant: parseOptionalPrice(editInstantPrice),
     };
     const savedPlatformPrices = Object.fromEntries(
       Object.entries(nextPlatformPrices).filter(([, value]) => value !== undefined),
@@ -494,6 +501,7 @@ function Index() {
     setEditTiktokPrice("");
     setEditShopeePrice("");
     setEditLazadaPrice("");
+    setEditInstantPrice("");
   };
 
   const saveCategoryEditProduct = () => {
@@ -2139,6 +2147,7 @@ function Index() {
                   <input value={newTiktokPrice} onChange={(e) => setNewTiktokPrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="TikTok price (optional)" aria-label="TikTok price" className="w-full rounded-lg border border-border bg-background px-3 py-2.5 outline-none placeholder:text-muted-foreground" />
                   <input value={newShopeePrice} onChange={(e) => setNewShopeePrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="Shopee price (optional)" aria-label="Shopee price" className="w-full rounded-lg border border-border bg-background px-3 py-2.5 outline-none placeholder:text-muted-foreground" />
                   <input value={newLazadaPrice} onChange={(e) => setNewLazadaPrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="Lazada price (optional)" aria-label="Lazada price" className="w-full rounded-lg border border-border bg-background px-3 py-2.5 outline-none placeholder:text-muted-foreground" />
+                  <input value={newInstantPrice} onChange={(e) => setNewInstantPrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="Instant price (optional)" aria-label="Instant price" className="w-full rounded-lg border border-border bg-background px-3 py-2.5 outline-none placeholder:text-muted-foreground" />
                 </div>
                 <p className="mt-2 text-[10px] text-muted-foreground">A blank marketplace price uses the Base / Default Price.</p>
               </div>
@@ -2211,6 +2220,7 @@ function Index() {
                 <input value={editTiktokPrice} onChange={(e) => setEditTiktokPrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" aria-label="TikTok price" placeholder="TikTok price (optional)" className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none" />
                 <input value={editShopeePrice} onChange={(e) => setEditShopeePrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" aria-label="Shopee price" placeholder="Shopee price (optional)" className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none" />
                 <input value={editLazadaPrice} onChange={(e) => setEditLazadaPrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" aria-label="Lazada price" placeholder="Lazada price (optional)" className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none" />
+                <input value={editInstantPrice} onChange={(e) => setEditInstantPrice(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" aria-label="Instant price" placeholder="Instant price (optional)" className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none" />
               </div>
               <p className="mt-2 text-[10px] text-muted-foreground">A blank marketplace price uses the Base / Default Price.</p>
             </div>
