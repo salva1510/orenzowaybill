@@ -30,31 +30,44 @@ export function connectedPrinterName() {
 }
 
 async function discoverWritableCharacteristic() {
-  if (!device?.gatt) throw new Error("Piliin muna ang VOZY P50 sa Bluetooth printer list.");
+  if (!device?.gatt) throw new Error("Piliin muna ang QC-58H o ibang Bluetooth thermal printer sa device list.");
   const server = device.gatt.connected ? device.gatt : await device.gatt.connect();
   const services = await server.getPrimaryServices();
   characteristic = null;
 
-  // VOZY P50-compatible BLE boards commonly expose FF00/FF02 as the print channel.
-  // Prefer known TX characteristics before falling back to another writable endpoint.
-  const preferredTx = [
-    "0000ff02-0000-1000-8000-00805f9b34fb",
-    "49535343-8841-43f4-a8d4-ecbe34729bb3",
-  ];
+  // Generic ESC/POS BLE compatibility: use the first writable characteristic,
+  // matching the discovery behavior that previously worked with other 58mm printers.
+  // Only try known TX UUIDs if the printer exposes no generic writable endpoint.
   for (const service of services) {
     const chars = await service.getCharacteristics();
-    const preferred = chars.find(
-      (c: any) =>
-        preferredTx.includes(String(c.uuid).toLowerCase()) &&
-        (c.properties.write || c.properties.writeWithoutResponse),
+    const writable = chars.find(
+      (c: any) => c.properties.write || c.properties.writeWithoutResponse,
     );
-    if (preferred) {
-      characteristic = preferred;
+    if (writable) {
+      characteristic = writable;
       break;
     }
   }
 
-  // Keep support for other ESC/POS BLE printer variants.
+  if (!characteristic) {
+    const preferredTx = [
+      "0000ff02-0000-1000-8000-00805f9b34fb",
+      "49535343-8841-43f4-a8d4-ecbe34729bb3",
+    ];
+    for (const service of services) {
+      const chars = await service.getCharacteristics();
+      const preferred = chars.find(
+        (c: any) =>
+          preferredTx.includes(String(c.uuid).toLowerCase()) &&
+          (c.properties.write || c.properties.writeWithoutResponse),
+      );
+      if (preferred) {
+        characteristic = preferred;
+        break;
+      }
+    }
+  }
+
   if (!characteristic) {
     for (const service of services) {
       const chars = await service.getCharacteristics();
@@ -69,7 +82,7 @@ async function discoverWritableCharacteristic() {
   }
 
   if (!characteristic) {
-    throw new Error("Walang writable Bluetooth print channel. I-check kung naka-on at naka-pair ang VOZY P50.");
+    throw new Error("Walang writable Bluetooth print channel ang napiling printer. I-check kung BLE-compatible ito at naka-on.");
   }
   return device.name ?? "Printer";
 }
