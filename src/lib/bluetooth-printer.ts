@@ -113,7 +113,8 @@ export function disconnectPrinter() {
 
 async function write(bytes: Uint8Array) {
   // Small chunks and a longer pause are more reliable on inexpensive thermal printers.
-  // Default BLE ATT MTU allows 20 bytes of payload; small chunks avoid GATT length errors.\n  const CHUNK = 20;
+  // Default BLE ATT MTU allows 20 bytes of payload; small chunks avoid GATT length errors.
+  const CHUNK = 20;
   for (let i = 0; i < bytes.length; i += CHUNK) {
     const chunk = bytes.slice(i, i + CHUNK);
     let attempt = 0;
