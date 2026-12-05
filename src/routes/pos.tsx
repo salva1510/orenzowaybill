@@ -871,18 +871,38 @@ function Index() {
       .sort((a, b) => (a.day < b.day ? 1 : -1));
   }, [history]);
 
-  const downloadSummaryCsv = () => {
-    let csv = "Date,Item,Qty\n";
-    for (const day of dailySummary) {
-      for (const [name, qty] of day.items) {
-        csv += `${day.day},"${name.replace(/"/g, '""')}",${qty}\n`;
-      }
-    }
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  const downloadDaySummaryCsv = (day: (typeof dailySummary)[number]) => {
+    const escapeCsv = (value: string) => `"${value.replace(/"/g, '""')}"`;
+    const rows = [
+      ["Date", "Item", "Qty"],
+      ...day.items.map(([name, qty]) => [day.day, name, String(qty)]),
+      ["", "TOTAL ITEMS", String(day.total)],
+    ];
+    const csv = "\\uFEFF" + rows.map((row) => row.map(escapeCsv).join(",")).join("\\r\\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = `daily-per-item-${manilaToday()}.csv`;
+    a.download = `total-items-${day.day}.csv`;
+    document.body.appendChild(a);
     a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const downloadSummaryCsv = () => {
+    const escapeCsv = (value: string) => `"${value.replace(/"/g, '""')}"`;
+    const rows = [
+      ["Date", "Item", "Qty"],
+      ...dailySummary.flatMap((day) => day.items.map(([name, qty]) => [day.day, name, String(qty)])),
+    ];
+    const csv = "\\uFEFF" + rows.map((row) => row.map(escapeCsv).join(",")).join("\\r\\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `total-items-all-days-${manilaToday()}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
@@ -1569,11 +1589,22 @@ function Index() {
               <>
                 {dailySummary.map((day) => (
                   <section key={day.day} className="mb-5">
-                    <div className="sticky top-0 z-10 mb-3 flex items-center gap-2 rounded-xl border border-amber-300/20 bg-[linear-gradient(110deg,#064e3b,#022c22)] px-4 py-3 text-white shadow-lg">
-                      <Calendar className="h-4 w-4 shrink-0 text-destructive" />
-                      <p className="min-w-0 text-sm font-bold">
-                        {day.day} — {day.total} total
-                      </p>
+                    <div className="sticky top-0 z-10 mb-3 flex items-center justify-between gap-2 rounded-xl border border-amber-300/20 bg-[linear-gradient(110deg,#064e3b,#022c22)] px-3 py-3 text-white shadow-lg">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <Calendar className="h-4 w-4 shrink-0 text-destructive" />
+                        <p className="min-w-0 text-sm font-bold">
+                          {day.day} — {day.total} total
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => downloadDaySummaryCsv(day)}
+                        className="flex shrink-0 items-center gap-1.5 rounded-lg border border-amber-200/40 bg-amber-300 px-3 py-2 text-[11px] font-extrabold text-emerald-950 shadow-sm transition hover:bg-amber-200"
+                        aria-label={`Download CSV for ${day.day}`}
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        CSV
+                      </button>
                     </div>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
                       {day.items.map(([name, qty]) => {
@@ -1625,7 +1656,7 @@ function Index() {
                   onClick={downloadSummaryCsv}
                   className="mt-1 w-full rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground"
                 >
-                  ⬇️ DOWNLOAD CSV
+                  ⬇️ DOWNLOAD ALL DAYS CSV
                 </button>
                 <div className="h-20" />
               </>
