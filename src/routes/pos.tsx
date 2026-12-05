@@ -875,181 +875,46 @@ function Index() {
       .sort((a, b) => (a.day < b.day ? 1 : -1));
   }, [history]);
 
+  const downloadExcelTable = (rows: string[][], filename: string) => {
+    const escapeHtml = (value: string) =>
+      value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const tableRows = rows.map((row, index) =>
+      `<tr>${row.map((cell) =>
+        `<td style="border:1px solid #cbd5e1;padding:8px 10px;vertical-align:top;white-space:normal;overflow-wrap:anywhere;mso-wrap-text:yes;">${escapeHtml(cell)}</td>`,
+      ).join("")}</tr>`,
+    ).join("");
+    const html = `<html><head><meta charset="UTF-8"></head><body>
+      <table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:11pt;table-layout:fixed;width:100%">
+        <colgroup><col style="width:120px"><col style="width:320px"><col style="width:90px"></colgroup>
+        <thead><tr>${rows[0].map((cell) => `<th style="background:#064e3b;color:#ffffff;border:1px solid #064e3b;padding:10px;text-align:left;white-space:normal;overflow-wrap:anywhere;">${escapeHtml(cell)}</th>`).join("")}</tr></thead>
+        <tbody>${tableRows.slice(tableRows.indexOf("</tr>") + 5)}</tbody>
+      </table></body></html>`;
+    const blob = new Blob(["\\uFEFF", html], { type: "application/vnd.ms-excel;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   const downloadDaySummaryCsv = (day: (typeof dailySummary)[number]) => {
-    const escapeCsv = (value: string) => `"${value.replace(/"/g, '""')}"`;
     const rows = [
       ["Date", "Item", "Qty"],
       ...day.items.map(([name, qty]) => [day.day, name, String(qty)]),
       ["", "TOTAL ITEMS", String(day.total)],
     ];
-    const csv = "\uFEFF" + rows.map((row) => row.map(escapeCsv).join(",")).join("\r\n");
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `total-items-${day.day}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadExcelTable(rows, `total-items-${day.day}.xls`);
   };
 
   const downloadSummaryCsv = () => {
-    const escapeCsv = (value: string) => `"${value.replace(/"/g, '""')}"`;
     const rows = [
       ["Date", "Item", "Qty"],
       ...dailySummary.flatMap((day) => day.items.map(([name, qty]) => [day.day, name, String(qty)])),
     ];
-    const csv = "\uFEFF" + rows.map((row) => row.map(escapeCsv).join(",")).join("\r\n");
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `total-items-all-days-${manilaToday()}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
-
-  // Instant-only summary per day. Keep receipt count separate from item quantities,
-  // while also retaining the item breakdown for the Instant detail screen.
-  const instantSummary = useMemo(() => {
-    const days = new Map<string, { total: number; items: Map<string, { name: string; qty: number }> }>();
-    for (const entry of history) {
-      if (entry.mop.trim().toLowerCase() !== "instant") continue;
-      const key = manilaDay(entry.printedAt);
-      if (!key) continue;
-      const day = days.get(key) ?? { total: 0, items: new Map() };
-      day.total += 1;
-      for (const item of entry.items) {
-        const name = item.name.trim();
-        if (!name) continue;
-        const current = day.items.get(name) ?? { name, qty: 0 };
-        current.qty += itemQty(item.qty);
-        day.items.set(name, current);
-      }
-      days.set(key, day);
-    }
-    return Array.from(days.entries())
-      .map(([day, value]) => ({
-        day,
-        total: value.total,
-        items: Array.from(value.items.values()).sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name)),
-      }))
-      .sort((a, b) => (a.day < b.day ? 1 : -1));
-  }, [history]);
-
-  const instantCurrent = instantSummary.find((d) => d.day === instantDay) ?? instantSummary[0] ?? null;
-
-  // Instant waybills printed today, shown on the header Instant button.
-  const todayInstant = instantSummary.find((d) => d.day === manilaToday())?.total ?? 0;
-
-  // Items printed today, shown on the header Total items button.
-  const todayItems = useMemo(() => {
-    const today = manilaToday();
-    return history.reduce(
-      (sum, e) =>
-        manilaDay(e.printedAt) === today
-          ? sum + e.items.reduce((s, i) => s + itemQty(i.qty), 0)
-          : sum,
-      0,
-    );
-  }, [history]);
-
-  // Daily sales are calculated from recorded print-history line items.
-  // Legacy entries without saved discount metadata use their gross item total.
-  const dailySales = useMemo(() => {
-    const groups = new Map<
-      string,
-      {
-        items: Map<string, { name: string; price: number; qty: number; amount: number }>;
-        gross: number;
-        discount: number;
-        total: number;
-        receipts: number;
-        legacyReceipts: number;
-      }
-    >();
-
-    for (const entry of history) {
-      const day = manilaDay(entry.printedAt);
-      if (!day) continue;
-      let group = groups.get(day);
-      if (!group) {
-        group = {
-          items: new Map(),
-          gross: 0,
-          discount: 0,
-          total: 0,
-          receipts: 0,
-          legacyReceipts: 0,
-        };
-        groups.set(day, group);
-      }
-
-      let receiptGross = 0;
-      for (const item of entry.items) {
-        const name = (item.name || "Unknown").trim() || "Unknown";
-        const qty = itemQty(item.qty);
-        const price = Math.max(0, Number(item.price) || 0);
-        const amount = price * qty;
-        receiptGross += amount;
-
-        // Keep separate rows when the same product was sold at different prices.
-        const key = `${name.toLowerCase()}::${price.toFixed(2)}`;
-        const existing = group.items.get(key);
-        if (existing) {
-          existing.qty += qty;
-          existing.amount += amount;
-        } else {
-          group.items.set(key, { name, price, qty, amount });
-        }
-      }
-
-      const recordedDiscount = Math.max(0, Number(entry.discount) || 0);
-      const hasRecordedTotals = entry.salesTotalsRecorded === true;
-      const receiptNet = hasRecordedTotals && Number.isFinite(Number(entry.total))
-        ? Math.max(0, Number(entry.total))
-        : Math.max(0, receiptGross - recordedDiscount);
-
-      group.gross += receiptGross;
-      group.discount += recordedDiscount;
-      group.total += receiptNet;
-      group.receipts += 1;
-      if (!hasRecordedTotals) group.legacyReceipts += 1;
-    }
-
-    return Array.from(groups.entries())
-      .map(([day, group]) => ({
-        day,
-        items: Array.from(group.items.values()).sort((a, b) => b.amount - a.amount),
-        gross: group.gross,
-        discount: group.discount,
-        total: group.total,
-        receipts: group.receipts,
-        legacyReceipts: group.legacyReceipts,
-      }))
-      .sort((a, b) => (a.day < b.day ? 1 : -1));
-  }, [history]);
-
-  const todaySales = dailySales.find((day) => day.day === manilaToday())?.total ?? 0;
-
-  const downloadSalesCsv = () => {
-    const rows = ["Date,Item,Qty,Unit Price,Line Total,Daily Gross,Discount,Total Sales"];
-    for (const day of dailySales) {
-      for (const item of day.items) {
-        const safeName = item.name.replace(/"/g, '""');
-        rows.push(
-          `${day.day},"${safeName}",${item.qty},${item.price.toFixed(2)},${item.amount.toFixed(2)},${day.gross.toFixed(2)},${day.discount.toFixed(2)},${day.total.toFixed(2)}`,
-        );
-      }
-    }
-    const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `daily-sales-${manilaToday()}.csv`;
-    anchor.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadExcelTable(rows, `total-items-all-days-${manilaToday()}.xls`);
   };
 
   const newSale = () => {
