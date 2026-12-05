@@ -891,7 +891,7 @@ function Index() {
 
   // Daily sales are calculated from recorded print-history line items.
   // Legacy entries without saved discount metadata use their gross item total.
-  const dailySales = useMemo(() => {
+  const dailySalesByDay = useMemo(() => {
     const groups = new Map<
       string,
       {
@@ -965,11 +965,11 @@ function Index() {
       .sort((a, b) => (a.day < b.day ? 1 : -1));
   }, [history]);
 
-  const todaySales = dailySales.find((day) => day.day === manilaToday())?.total ?? 0;
+  const todaySales = dailySalesByDay.find((day) => day.day === manilaToday())?.total ?? 0;
 
   const downloadSalesCsv = () => {
     const rows = ["Date,Item,Qty,Unit Price,Line Total,Daily Gross,Discount,Total Sales"];
-    for (const day of dailySales) {
+    for (const day of dailySalesByDay) {
       for (const item of day.items) {
         const safeName = item.name.replace(/"/g, '""');
         rows.push(
@@ -1574,9 +1574,9 @@ function Index() {
               </button>
             </div>
 
-            {dailySales.length ? (
+            {dailySalesByDay.length ? (
               <>
-                {dailySales.map((day) => (
+                {dailySalesByDay.map((day) => (
                   <section key={day.day} className="mb-5 overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
                     <div className="flex items-center justify-between gap-3 bg-foreground px-4 py-3 text-background">
                       <div className="flex min-w-0 items-center gap-2">
