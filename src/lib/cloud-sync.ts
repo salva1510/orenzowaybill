@@ -13,6 +13,7 @@ export type Product = {
     tiktok?: number;
     shopee?: number;
     lazada?: number;
+    instant?: number;
   };
   nameBold?: boolean;
   nameSize?: string;
