@@ -376,7 +376,7 @@ function Index() {
     const salesAmount = unitPrice * quantity;
     const saleItem = {
       id: stockAddProduct.id,
-      name: "Keso Melt 500g",
+      name: stockAddProduct.name,
       price: unitPrice,
       qty: quantity,
     };
@@ -1530,20 +1530,28 @@ function Index() {
                     </div>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
                       {day.items.map(([name, qty]) => {
-                        const isKesoMelt = name.trim().toLowerCase().replace(/[^a-z0-9]/g, "") === "kesomelt500g";
-                        const openKesoMeltStock = () => {
-                          const normalizedName = "kesomelt500g";
-                          const existingProduct = products.find((product) => product.name.trim().toLowerCase().replace(/[^a-z0-9]/g, "") === normalizedName);
+                        const normalizedName = name.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+                        const isManualSaleProduct = normalizedName === "kesomelt500g" || normalizedName === "regularcheesetub" || normalizedName === "regularcheestub";
+                        const canonicalName = normalizedName === "kesomelt500g" ? "Keso Melt 500g" : "Regular Cheesetub";
+                        const canonicalKey = canonicalName.toLowerCase().replace(/[^a-z0-9]/g, "");
+                        const openManualSale = () => {
+                          const existingProduct = products.find((product) => {
+                            const key = product.name.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+                            return key === canonicalKey || (canonicalKey === "regularcheesetub" && key === "regularcheestub");
+                          });
                           if (existingProduct) {
                             setStockAddProduct(existingProduct);
                           } else {
                             const recordedPrice = history
                               .flatMap((entry) => entry.items)
-                              .filter((item) => item.name.trim().toLowerCase().replace(/[^a-z0-9]/g, "") === normalizedName)
+                              .filter((item) => {
+                                const key = item.name.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+                                return key === canonicalKey || (canonicalKey === "regularcheesetub" && key === "regularcheestub");
+                              })
                               .slice(-1)[0]?.price ?? 0;
                             const createdProduct: Product = {
                               id: newId(),
-                              name: "Keso Melt 500g",
+                              name: canonicalName,
                               price: Math.max(0, Number(recordedPrice) || 0),
                               stock: 0,
                               category: "Cheese",
@@ -1557,15 +1565,15 @@ function Index() {
                         return (
                           <div
                             key={name}
-                            role={isKesoMelt ? "button" : undefined}
-                            tabIndex={isKesoMelt ? 0 : undefined}
-                            onClick={isKesoMelt ? openKesoMeltStock : undefined}
-                            onKeyDown={isKesoMelt ? (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openKesoMeltStock(); } } : undefined}
-                            className={`flex min-h-[100px] min-w-0 flex-col items-center justify-between gap-2 rounded-2xl border border-emerald-900/10 bg-gradient-to-b from-white via-white to-[#f6f7ec] px-2 py-3 text-center shadow-[0_5px_16px_rgba(6,78,59,0.07)] transition hover:-translate-y-0.5 hover:border-amber-300 ${isKesoMelt ? "cursor-pointer ring-2 ring-amber-300/70" : ""}`}
+                            role={isManualSaleProduct ? "button" : undefined}
+                            tabIndex={isManualSaleProduct ? 0 : undefined}
+                            onClick={isManualSaleProduct ? openManualSale : undefined}
+                            onKeyDown={isManualSaleProduct ? (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openManualSale(); } } : undefined}
+                            className={`flex min-h-[100px] min-w-0 flex-col items-center justify-between gap-2 rounded-2xl border border-emerald-900/10 bg-gradient-to-b from-white via-white to-[#f6f7ec] px-2 py-3 text-center shadow-[0_5px_16px_rgba(6,78,59,0.07)] transition hover:-translate-y-0.5 hover:border-amber-300 ${isManualSaleProduct ? "cursor-pointer ring-2 ring-amber-300/70" : ""}`}
                           >
                             <p className="w-full min-w-0 whitespace-normal break-words [overflow-wrap:anywhere] text-[10px] font-semibold leading-snug text-emerald-950 sm:text-xs">
                               {name}
-                              {isKesoMelt && <span className="mt-1 block text-[9px] font-bold uppercase tracking-wide text-emerald-700">Tap to record sale</span>}
+                              {isManualSaleProduct && <span className="mt-1 block text-[9px] font-bold uppercase tracking-wide text-emerald-700">Tap to record sale</span>}
                             </p>
                             <p className="text-2xl font-black tabular-nums text-emerald-950">{qty}</p>
                           </div>
@@ -1597,7 +1605,7 @@ function Index() {
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
                 <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-emerald-700">Sales Entry</p>
-                <h3 className="mt-1 text-lg font-black text-emerald-950">Add Keso Melt Sale</h3>
+                <h3 className="mt-1 text-lg font-black text-emerald-950">Record Sale</h3>
                 <p className="mt-1 text-sm font-semibold text-emerald-900">{stockAddProduct.name}</p>
                 <p className="mt-1 text-xs text-muted-foreground">Unit price: {peso(Number(stockAddProduct.price) || 0)}</p>
               </div>
