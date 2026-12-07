@@ -962,23 +962,33 @@ function Index() {
     })).sort((a, b) => (a.day < b.day ? 1 : -1));
   }, [history]);
 
-  // Instant payment/print totals grouped by day for the Instant detail panel.
+  // Instant count mirrors the Instant tile on the POS home screen:
+  // one count per Instant waybill/receipt, while product quantities remain separate.
   const instantSummary = useMemo(() => {
-    const groups = new Map<string, Map<string, number>>();
+    const groups = new Map<string, { waybills: number; items: Map<string, number> }>();
     for (const entry of history) {
       if (entry.mop.trim().toLowerCase() !== "instant") continue;
       const day = manilaDay(entry.printedAt);
       if (!day) continue;
-      let items = groups.get(day);
-      if (!items) { items = new Map(); groups.set(day, items); }
+      let group = groups.get(day);
+      if (!group) {
+        group = { waybills: 0, items: new Map<string, number>() };
+        groups.set(day, group);
+      }
+      group.waybills += 1;
       for (const item of entry.items) {
         const name = (item.name || "Unknown").trim();
-        if (name) items.set(name, (items.get(name) ?? 0) + itemQty(item.qty));
+        if (name) group.items.set(name, (group.items.get(name) ?? 0) + itemQty(item.qty));
       }
     }
-    return Array.from(groups.entries()).map(([day, items]) => {
-      const list = Array.from(items.entries()).map(([name, qty]) => ({ name, qty }));
-      return { day, items: list, total: list.reduce((sum, item) => sum + item.qty, 0) };
+    return Array.from(groups.entries()).map(([day, group]) => {
+      const list = Array.from(group.items.entries()).map(([name, qty]) => ({ name, qty }));
+      return {
+        day,
+        items: list,
+        total: group.waybills,
+        totalUnits: list.reduce((sum, item) => sum + item.qty, 0),
+      };
     }).sort((a, b) => (a.day < b.day ? 1 : -1));
   }, [history]);
 
@@ -1786,8 +1796,8 @@ function Index() {
 
                 <div className="mb-5 rounded-[1.6rem] border border-amber-300/30 bg-[linear-gradient(120deg,#064e3b_0%,#065f46_55%,#022c22_100%)] px-5 py-8 text-center text-white shadow-[0_16px_38px_rgba(6,78,59,0.2)]">
                   <p className="text-6xl font-extrabold tabular-nums">{instantCurrent.total}</p>
-                  <p className="mt-2 text-xs font-bold uppercase tracking-wider opacity-80">Instant printed</p>
-                  <p className="mt-1 text-xs opacity-80">{instantCurrent.items.length} product names · {instantCurrent.items.reduce((sum, item) => sum + item.qty, 0)} total units</p>
+                  <p className="mt-2 text-xs font-bold uppercase tracking-wider opacity-80">Instant Waybills</p>
+                  <p className="mt-1 text-xs opacity-80">{instantCurrent.items.length} product names · {instantCurrent.totalUnits} total units</p>
                 </div>
                 <section className="overflow-hidden rounded-[1.4rem] border border-emerald-900/10 bg-white/95 shadow-[0_8px_24px_rgba(6,78,59,0.07)]">
                   <div className="flex items-center justify-between border-b border-emerald-900/10 bg-gradient-to-r from-[#e7f3e7] via-white to-[#fff4d9] px-4 py-3.5">
