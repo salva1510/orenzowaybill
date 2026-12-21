@@ -1541,8 +1541,8 @@ function Index() {
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
                       {day.items.map(([name, qty]) => {
                         const normalizedName = name.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
-                        const isManualSaleProduct = normalizedName === "kesomelt500g" || normalizedName === "regularcheesetub" || normalizedName === "regularcheestub";
-                        const canonicalName = normalizedName === "kesomelt500g" ? "Keso Melt 500g" : "Regular Cheesetub";
+                        const isManualSaleProduct = normalizedName === "kesomelt500g" || normalizedName === "regularcheesetub" || normalizedName === "regularcheestub" || normalizedName === "swakcheese500g";
+                        const canonicalName = normalizedName === "kesomelt500g" ? "Keso Melt 500g" : normalizedName === "swakcheese500g" ? "Swak Cheese 500g" : "Regular Cheesetub";
                         const canonicalKey = canonicalName.toLowerCase().replace(/[^a-z0-9]/g, "");
                         const openManualSale = () => {
                           const existingProduct = products.find((product) => {
