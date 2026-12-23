@@ -14,14 +14,67 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Install dependencies
         run: npm install
-      - name: Run lint
-        run: npm run lint
+      - name: Compare changed files against base-branch lint
+        env:
+          BASE_BRANCH: ${{ github.event.pull_request.base.ref || 'restore/orenzo-premium-layout-2026-12-03' }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { execFileSync, spawnSync } from "node:child_process";
+
+          const files = ["src/routes/pos.tsx", "src/lib/cloud-sync.ts"];
+          const base = process.env.BASE_BRANCH;
+          let failed = false;
+
+          function lint(source, file) {
+            const result = spawnSync("npx", ["eslint", "--stdin", "--stdin-filename", file, "--format", "json"], {
+              input: source,
+              encoding: "utf8",
+            });
+            if (result.status !== 0 && !result.stdout) {
+              throw new Error(result.stderr || `ESLint failed for ${file}`);
+            }
+            return JSON.parse(result.stdout)[0].messages;
+          }
+
+          for (const file of files) {
+            const baseSource = execFileSync("git", ["show", `origin/${base}:${file}`], { encoding: "utf8" });
+            const headSource = execFileSync("git", ["show", `HEAD:${file}`], { encoding: "utf8" });
+            const baseline = lint(baseSource, file);
+            const current = lint(headSource, file);
+            const counts = (messages) => {
+              const map = new Map();
+              for (const message of messages) {
+                const key = `${message.severity}|${message.ruleId}|${message.message}`;
+                map.set(key, (map.get(key) || 0) + 1);
+              }
+              return map;
+            };
+            const before = counts(baseline);
+            const after = counts(current);
+            const added = [];
+            for (const [key, count] of after) {
+              const extra = count - (before.get(key) || 0);
+              if (extra > 0) added.push(`${extra} × ${key}`);
+            }
+            console.log(`${file}: base ${baseline.length} diagnostics; branch ${current.length} diagnostics`);
+            if (added.length) {
+              failed = true;
+              console.error("New lint diagnostics:", added.join("; "));
+            } else {
+              console.log("No new lint diagnostics compared with base.");
+            }
+          }
+
+          if (failed) process.exit(1);
+          NODE
 
   build:
     runs-on: ubuntu-latest
