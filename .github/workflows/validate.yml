@@ -1,0 +1,26 @@
+name: Validate Orenzo Waybill
+
+on:
+  pull_request:
+    branches:
+      - restore/orenzo-premium-layout-2026-12-03
+  push:
+    branches:
+      - feature/historical-sales-date-pro
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Run lint
+        run: npm run lint
+      - name: Build application
+        run: npm run build
