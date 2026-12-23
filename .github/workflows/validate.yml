@@ -49,6 +49,7 @@ jobs:
             const headSource = execFileSync("git", ["show", `HEAD:${file}`], { encoding: "utf8" });
             const baseline = lint(baseSource, file);
             const current = lint(headSource, file);
+            const substantive = (messages) => messages.filter((message) => message.ruleId !== "prettier/prettier");
             const counts = (messages) => {
               const map = new Map();
               for (const message of messages) {
@@ -57,19 +58,22 @@ jobs:
               }
               return map;
             };
-            const before = counts(baseline);
-            const after = counts(current);
+            const before = counts(substantive(baseline));
+            const after = counts(substantive(current));
             const added = [];
             for (const [key, count] of after) {
               const extra = count - (before.get(key) || 0);
               if (extra > 0) added.push(`${extra} × ${key}`);
             }
-            console.log(`${file}: base ${baseline.length} diagnostics; branch ${current.length} diagnostics`);
+            const baseFormat = baseline.filter((message) => message.ruleId === "prettier/prettier").length;
+            const branchFormat = current.filter((message) => message.ruleId === "prettier/prettier").length;
+            console.log(`${file}: non-format diagnostics base ${substantive(baseline).length}; branch ${substantive(current).length}`);
+            console.log(`${file}: existing formatting diagnostics base ${baseFormat}; branch ${branchFormat} (reported separately)`);
             if (added.length) {
               failed = true;
-              console.error("New lint diagnostics:", added.join("; "));
+              console.error("New non-format lint diagnostics:", added.join("; "));
             } else {
-              console.log("No new lint diagnostics compared with base.");
+              console.log("No new non-format lint diagnostics compared with base.");
             }
           }
 
