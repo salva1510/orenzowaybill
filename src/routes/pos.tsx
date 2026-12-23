@@ -268,6 +268,7 @@ function Index() {
   const [addOpen, setAddOpen] = useState(false);
   const [stockAddProduct, setStockAddProduct] = useState<Product | null>(null);
   const [stockAddQuantity, setStockAddQuantity] = useState("");
+  const [stockAddSaleDate, setStockAddSaleDate] = useState(manilaToday);
   const [newName, setNewName] = useState("");
   const [newQuantity, setNewQuantity] = useState("");
   const [newPrice, setNewPrice] = useState("");
@@ -384,6 +385,8 @@ function Index() {
       {
         id: newId(),
         printedAt: new Date().toISOString(),
+        saleDate: stockAddSaleDate,
+        manualSale: true,
         preparedBy: devicePrintName.trim() || "Unassigned device",
         customerName: "Manual Sale",
         mop: "Manual Sale",
@@ -396,6 +399,7 @@ function Index() {
     ]);
     setStockAddProduct(null);
     setStockAddQuantity("");
+    setStockAddSaleDate(manilaToday());
   };
 
   const addProduct = () => {
@@ -893,7 +897,7 @@ function Index() {
   const dailySummary = useMemo(() => {
     const groups = new Map<string, Map<string, number>>();
     for (const entry of history) {
-      const key = manilaDay(entry.printedAt);
+      const key = entry.saleDate || manilaDay(entry.printedAt);
       if (!key) continue;
       let items = groups.get(key);
       if (!items) {
@@ -923,7 +927,7 @@ function Index() {
   const dailySales = useMemo(() => {
     const groups = new Map<string, { receipts: number; items: Map<string, { name: string; price: number; qty: number; amount: number }>; gross: number; discount: number; total: number; legacyReceipts: number }>();
     for (const entry of history) {
-      const day = manilaDay(entry.printedAt);
+      const day = entry.saleDate || manilaDay(entry.printedAt);
       if (!day) continue;
       let group = groups.get(day);
       if (!group) {
@@ -1571,6 +1575,7 @@ function Index() {
                             setStockAddProduct(createdProduct);
                           }
                           setStockAddQuantity("");
+                          setStockAddSaleDate(manilaToday());
                         };
                         return (
                           <div
@@ -1621,11 +1626,13 @@ function Index() {
               </div>
               <button type="button" onClick={() => setStockAddProduct(null)} aria-label="Close" className="rounded-full bg-emerald-100 p-2 text-emerald-950"><X className="h-4 w-4" /></button>
             </div>
+            <label className="mb-2 block text-xs font-bold text-emerald-900">Sale date</label>
+            <input type="date" value={stockAddSaleDate} max={manilaToday()} onChange={(event) => setStockAddSaleDate(event.target.value)} className="mb-4 w-full rounded-xl border border-emerald-900/15 bg-white px-4 py-3 text-sm font-semibold outline-none focus:border-emerald-600" />
             <label className="mb-2 block text-xs font-bold text-emerald-900">Quantity sold</label>
             <input autoFocus inputMode="numeric" pattern="[0-9]*" value={stockAddQuantity} onChange={(event) => setStockAddQuantity(event.target.value.replace(/[^0-9]/g, ""))} placeholder="Enter quantity sold" className="mb-4 w-full rounded-xl border border-emerald-900/15 bg-white px-4 py-3 text-lg font-bold outline-none focus:border-emerald-600" />
             <div className="flex gap-2">
               <button type="button" onClick={() => setStockAddProduct(null)} className="flex-1 rounded-xl bg-secondary py-3 text-sm font-bold text-secondary-foreground">Cancel</button>
-              <button type="button" onClick={confirmStockAdd} disabled={!stockAddQuantity || Number(stockAddQuantity) <= 0} className="flex-1 rounded-xl bg-gradient-to-r from-emerald-800 to-emerald-950 py-3 text-sm font-extrabold text-amber-50 disabled:opacity-40">Record Sale</button>
+              <button type="button" onClick={confirmStockAdd} disabled={!stockAddSaleDate || !stockAddQuantity || Number(stockAddQuantity) <= 0} className="flex-1 rounded-xl bg-gradient-to-r from-emerald-800 to-emerald-950 py-3 text-sm font-extrabold text-amber-50 disabled:opacity-40">Record Sale</button>
             </div>
           </div>
         </div>
