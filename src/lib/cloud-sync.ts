@@ -27,7 +27,11 @@ export type HistoryItem = { id: string; name: string; price: number; qty: number
 
 export type HistoryEntry = {
   id: string;
-  printedAt: string; // ISO timestamp
+  printedAt: string; // ISO timestamp when the record was created/printed
+  /** Manila calendar date the sale belongs to; absent on legacy records. */
+  saleDate?: string;
+  /** Manual sales are retained beyond the print-history window. */
+  manualSale?: boolean;
   /** Device-local staff name captured when the print/sale was prepared. */
   preparedBy?: string;
   customerName: string;
@@ -68,9 +72,11 @@ function serializeHistoryItems(entry: HistoryEntry) {
           ...item,
           __sales: {
             // Legacy receipts keep version 1: their discount was never recorded.
-            version: entry.salesTotalsRecorded === true ? 2 : 1,
+            version: entry.saleDate || entry.manualSale ? 3 : entry.salesTotalsRecorded === true ? 2 : 1,
             discount,
             total,
+            saleDate: entry.saleDate ?? null,
+            manualSale: entry.manualSale === true,
             preparedBy: entry.preparedBy ?? null,
           },
         }
@@ -100,6 +106,7 @@ export function historyCutoffMs(now: Date = new Date()): number {
 export function pruneHistory<T extends { printedAt: string }>(entries: T[]): T[] {
   const cutoff = historyCutoffMs();
   return entries.filter((e) => {
+    if ((e as T & { manualSale?: boolean }).manualSale === true) return true;
     const t = new Date(e.printedAt).getTime();
     return Number.isFinite(t) && t >= cutoff;
   });
@@ -271,13 +278,8 @@ export async function syncAll(
     .order("printed_at", { ascending: false });
   if (historyError) throw historyError;
 
-  // Retention: prints older than the window are cleared from the account too.
-  const cutoffIso = new Date(historyCutoffMs()).toISOString();
-  const { error: purgeError } = await supabase
-    .from("print_history")
-    .delete()
-    .lt("printed_at", cutoffIso);
-  if (purgeError) console.error("history purge failed", purgeError);
+  // Keep cloud rows available so historical manual sales are never purged.
+  // The client-side retention filter below still hides old printed receipts.
 
   const cloudHistoryAll: HistoryEntry[] = (cloudHistoryRows ?? []).map((row) => {
     const rawPayload = row.items as unknown;
@@ -317,6 +319,8 @@ export async function syncAll(
     return {
       id: row.id as string,
       printedAt: row.printed_at as string,
+      saleDate: typeof salesMeta?.["saleDate"] === "string" ? (salesMeta["saleDate"] as string) : undefined,
+      manualSale: salesMeta?.["manualSale"] === true,
       customerName: (row.customer_name as string) || "—",
       mop: (row.mop as string) || "—",
       items,
@@ -326,7 +330,7 @@ export async function syncAll(
           : undefined,
       discount,
       total,
-      salesTotalsRecorded: salesMeta?.["version"] === 2,
+      salesTotalsRecorded: Number(salesMeta?.["version"] ?? 0) >= 2,
     };
   });
 
